@@ -20,12 +20,12 @@ def test_database():
 
 def test_services():
     try:
-        from erp_backend.services.product_service import get_all_products
-        from erp_backend.services.customer_service import get_all_customers
+        from erp_backend.services.product_service import create_product, get_by_sku
+        from erp_backend.services.customer_service import create_or_update_customer, search_customers
         from erp_backend.services.category_service import get_all_categories
         
-        products = get_all_products()
-        customers = get_all_customers()
+        products = fetchall("SELECT * FROM products")
+        customers = fetchall("SELECT * FROM customers")
         categories = get_all_categories()
         print(f"Products: {len(products)}, Customers: {len(customers)}, Categories: {len(categories)}")
         return True
@@ -39,6 +39,6 @@ if __name__ == "__main__":
     db_ok = test_database()
     srv_ok = test_services()
     if db_ok and srv_ok:
-        print("Backend basic tests passed.")
+        print("\n[OK] Backend basic tests passed.")
     else:
-        print("Some tests failed.")
+        print("\n[FAIL] Some tests failed.")

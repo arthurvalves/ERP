@@ -92,16 +92,6 @@ class NFeView(ctk.CTkFrame):
                                            **theme.btn_primary(font=theme.font_bold(16)))
         self.btn_simulate.pack(side="right", padx=10)
 
-    def import_nfe(self, event=None):
-        if self.step < 2 or not self.current_xml_content:
-            messagebox.showwarning("Ação Inválida", "Selecione e valide um arquivo XML primeiro.")
-            return
-        try:
-            result = process_nfe_xml(self.current_xml_content)
-            messagebox.showinfo("Sucesso", f"NF-e importada com sucesso!\nStatus: {result.get('status')}")
-            self.reset_state()
-        except Exception as e:
-            messagebox.showerror("Erro na Importação", f"Ocorreu um erro crítico: {e}")
 
     def edit_item(self):
         selected = self.table.selection()

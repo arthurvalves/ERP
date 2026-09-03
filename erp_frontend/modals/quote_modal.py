@@ -166,8 +166,8 @@ class QuoteModal(ctk.CTkToplevel):
                 self.lbl_customer_info.configure(text=f"👤 Cliente: {c.nome_razao_social}")
         else:
             ui_effects.show_toast(self, f"Veículo {plate} não encontrado.", "warning")
-            from erp_frontend.modals.customer_search_modal import CustomerSearchModal
-            CustomerSearchModal(self, on_select=self.on_customer_selected_for_new_vehicle)
+            if messagebox.askyesno("Veículo Não Encontrado", f"A placa '{plate}' não está cadastrada.\nDeseja cadastrar um novo veículo agora?"):
+                self.edit_vehicle(plate_suggestion=plate)
     def edit_vehicle(self, plate_suggestion=None):
         if not self.customer_id:
             customer_id = CustomerSearchModal(self).get_input()

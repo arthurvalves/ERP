@@ -527,7 +527,8 @@ class ProductsView(ctk.CTkFrame):
 
     def recalc_stock(self):
             try:
-                from erp_backend.core.stock_reconciliation import detect_stock_inconsistencies, recompute_stock
+                from erp_backend.core.stock_reconciliation import detect_stock_inconsistencies
+                from erp_backend.services.stock_service import recompute_stock
                 anomalies = detect_stock_inconsistencies()
                 if not anomalies:
                     messagebox.showinfo("Estoque", "Estoque está perfeitamente consistente.")
