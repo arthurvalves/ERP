@@ -11,9 +11,12 @@ class TableComponent(ttk.Treeview):
         style = ttk.Style()
         style.theme_use("default")
 
-        # Estilo padrão: fundo escuro, cabeçalho em destaque
+        heading_style = f"{style_name}.Heading" if style_name != "Treeview" else "Treeview.Heading"
+
+        # Estilo (aplicado ao style_name específico desta tabela, garantindo
+        # que cada tela mantenha suas próprias cores mesmo com múltiplas instâncias)
         style.configure(
-            "Treeview",
+            style_name,
             background=theme.CARD_ALT,
             foreground=theme.TEXT,
             fieldbackground=theme.CARD_ALT,
@@ -22,18 +25,18 @@ class TableComponent(ttk.Treeview):
             font=(theme.FONT_FAMILY, 11),
         )
         style.configure(
-            "Treeview.Heading",
+            heading_style,
             background=theme.CARD,
             foreground=theme.TEXT,
             relief="flat",
             font=(theme.FONT_FAMILY, 11, "bold"),
         )
         style.map(
-            "Treeview.Heading",
+            heading_style,
             background=[("active", theme.SECONDARY)],
         )
         style.map(
-            "Treeview",
+            style_name,
             background=[("selected", theme.PRIMARY)],
             foreground=[("selected", theme.PRIMARY_FOREGROUND)],
         )

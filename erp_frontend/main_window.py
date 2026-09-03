@@ -17,10 +17,12 @@ from erp_frontend.os_view import OSView
 from erp_frontend.quotes_view import QuotesView
 from erp_frontend.history_view import HistoryView
 from erp_frontend.accounts_receivable_view import AccountsReceivableView
+from erp_frontend.accounts_payable_view import AccountsPayableView
 from erp_frontend.schedule_view import ScheduleView
 from erp_frontend.maintenance_alerts_view import MaintenanceAlertsView
 from erp_frontend.reports_view import ReportsView
 from erp_frontend.session import get_current_user
+from erp_frontend.users_view import UsersView
 
 ctk.set_appearance_mode("dark")
 ctk.set_default_color_theme("blue")
@@ -194,6 +196,7 @@ class MainWindow(ctk.CTk):
             "Produtos": lambda: self.show_view(ProductsView, "products"),
             "Clientes": lambda: self.show_view(CustomersView, "products"),
             "Serviços": lambda: self.show_view(ServicesView, "products"),
+            "Equipe / Técnicos": lambda: self.show_view(UsersView, "products"),
         })
         self._create_dropdown(left, "Operacional", {
             "Ordens de Serviço": lambda: self.show_view(OSView, "operational"),
@@ -206,6 +209,7 @@ class MainWindow(ctk.CTk):
             "Relatórios": lambda: self.show_view(ReportsView, "support"),
         })
         self._create_dropdown(left, "Financeiro", {
+            "Contas a Pagar": lambda: self.show_view(AccountsPayableView, "support"),
             "Contas a Receber": lambda: self.show_view(AccountsReceivableView, "support"),
         })
         self._create_dropdown(left, "Administrativo", {

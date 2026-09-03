@@ -170,6 +170,11 @@ def run_autocenter_migrations():
         )
     ''')
 
+    try:
+        cur.execute("ALTER TABLE users ADD COLUMN commission_rate REAL DEFAULT 0.4")
+    except sqlite3.OperationalError:
+        pass # Coluna já existe
+
     # Insere um usuário 'admin' padrão se a tabela estiver vazia
     cur.execute("SELECT COUNT(id) FROM users")
     if cur.fetchone()[0] == 0:
@@ -230,6 +235,22 @@ def run_autocenter_migrations():
             status TEXT NOT NULL CHECK(status IN ('pending', 'paid', 'overdue')),
             FOREIGN KEY(sale_id) REFERENCES sales(id),
             FOREIGN KEY(customer_id) REFERENCES customers(id)
+        )
+    ''')
+
+    # Tabela de Contas a Pagar
+    cur.execute('''
+        CREATE TABLE IF NOT EXISTS accounts_payable (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            purchase_id INTEGER,
+            supplier_id INTEGER,
+            installment_number TEXT,
+            amount REAL NOT NULL,
+            due_date DATE NOT NULL,
+            payment_date DATE,
+            status TEXT DEFAULT 'pending' CHECK(status IN ('pending', 'paid', 'overdue')),
+            FOREIGN KEY(purchase_id) REFERENCES purchases(id),
+            FOREIGN KEY(supplier_id) REFERENCES suppliers(id)
         )
     ''')
 

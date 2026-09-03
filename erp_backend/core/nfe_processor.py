@@ -94,7 +94,7 @@ def process_nfe_xml(xml_content: str):
                 cur.execute("""
                     INSERT INTO products (sku, nome, nome_normalizado, codigo_barras, ncm, referencia, fornecedor_id, categoria_id, custo, estoque_atual, cfop_padrao)
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
-                """, (sku, nome, nome_norm, ean, item['NCM'], item['cProd'], supplier_id, categoria_id, item['vUnCom'], item.get('CFOP', '')))
+                """, (sku, nome, nome_norm, ean, item['NCM'], item['cProd'], supplier_id, categoria_id, item['custo_real'], item.get('CFOP', '')))
                 product_id = cur.lastrowid
                 old_stock = 0
                 old_cost = 0.0
@@ -108,7 +108,7 @@ def process_nfe_xml(xml_content: str):
                 product_id = matched_product['id']
                 old_cost = matched_product['custo']
                 old_stock = matched_product['estoque_atual']
-                new_cost = item['vUnCom']
+                new_cost = item['custo_real']
                 
                 cur.execute("UPDATE products SET custo = ? WHERE id = ?", (new_cost, product_id))
 
@@ -136,7 +136,7 @@ def process_nfe_xml(xml_content: str):
 
             # 6. MOVIMENTAÇÃO DE ESTOQUE (Centralizada via stock_service)
             qtd = item['qCom']
-            record_movement(product_id, 'entrada', qtd, item['vUnCom'], 'NF-e', purchase_id, conn=conn)
+            record_movement(product_id, 'entrada', qtd, item['custo_real'], 'NF-e', purchase_id, conn=conn)
 
             cur.execute("""
                 INSERT INTO audit_log (entidade, entidade_id, acao, origem, before_payload, after_payload)
@@ -148,6 +148,14 @@ def process_nfe_xml(xml_content: str):
                 INSERT INTO purchase_items (purchase_id, product_id, descricao_xml, quantidade, valor_unitario, ncm)
                 VALUES (?, ?, ?, ?, ?, ?)
             """, (purchase_id, product_id, item['xProd'], qtd, item['vUnCom'], item['NCM']))
+
+        # 8. CONTAS A PAGAR (Duplicatas)
+        for dup in nfe_data.get('duplicatas', []):
+            if dup['vencimento'] and dup['valor'] > 0:
+                cur.execute("""
+                    INSERT INTO accounts_payable (purchase_id, supplier_id, installment_number, amount, due_date)
+                    VALUES (?, ?, ?, ?, ?)
+                """, (purchase_id, supplier_id, dup['numero'], dup['valor'], dup['vencimento']))
 
         conn.commit()
         

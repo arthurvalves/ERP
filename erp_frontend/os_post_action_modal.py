@@ -1,16 +1,17 @@
 import customtkinter as ctk
-from tkinter import messagebox, filedialog
+from tkinter import filedialog
 import os
 from erp_backend.services.pdf_service import generate_os_pdf
 from erp_backend.services.whatsapp_service import send_os_whatsapp
 from erp_backend.services.printer_service import get_default_printer, generate_os_receipt_text, save_receipt_pdf
 from erp_frontend import theme
+from erp_frontend.components import ui_effects
 
 class OSPostActionModal(ctk.CTkToplevel):
     def __init__(self, master, os_data, items):
         super().__init__(master)
-        self.title("Ações da Ordem de Serviço")
-        self.geometry("400x380")
+        self.withdraw()
+        self.title("⚙️ Ações da Ordem de Serviço")
         self.configure(fg_color=theme.BG)
         self.transient(master)
         self.grab_set()
@@ -19,6 +20,14 @@ class OSPostActionModal(ctk.CTkToplevel):
         self.items = items
 
         self.setup_ui()
+        self.after(10, self._show_window)
+        
+    def _show_window(self):
+        ui_effects.center_window(self, *theme.MODAL_SIZE_SM)
+        ui_effects.fade_in(self)
+
+    def _close(self):
+        ui_effects.fade_out_and_destroy(self)
 
     def setup_ui(self):
         lbl = ctk.CTkLabel(self, text="✅ OS Salva com Sucesso!", font=theme.font_heading(20), text_color=theme.SUCCESS)
@@ -36,7 +45,7 @@ class OSPostActionModal(ctk.CTkToplevel):
                                    **theme.btn_secondary(fg_color=theme.INFO, hover_color="#2563eb", text_color="#ffffff"))
         btn_print.pack(fill="x", padx=40, pady=5)
 
-        btn_close = ctk.CTkButton(self, text="❌ Fechar", height=45, command=self.destroy, **theme.btn_danger())
+        btn_close = ctk.CTkButton(self, text="❌ Fechar", height=45, command=self._close, **theme.btn_danger())
         btn_close.pack(fill="x", padx=40, pady=(20, 10))
 
     def generate_pdf(self):
@@ -61,12 +70,19 @@ class OSPostActionModal(ctk.CTkToplevel):
         if printer_name == "PDF (Salvar arquivo)":
             filepath = os.path.join(desktop, f"Cupom_OS_{self.os_data.get('id', 0):05d}.pdf")
             save_receipt_pdf(text_receipt, filepath)
-            messagebox.showinfo("Cupom Salvo em PDF", f"O cupom da OS foi salvo como PDF em:\n{filepath}")
+            ui_effects.show_toast(self, f"Cupom salvo como PDF em:\n{filepath}", "success")
+            try: os.startfile(filepath)
+            except Exception: pass
         else:
-            from erp_backend.services.printer_service import save_receipt_txt
+            from erp_backend.services.printer_service import save_receipt_txt, print_raw_text
             filepath = os.path.join(desktop, f"Cupom_OS_{self.os_data.get('id', 0):05d}.txt")
             save_receipt_txt(text_receipt, filepath)
-            messagebox.showinfo("Cupom de Texto Gerado", f"Cupom da OS salvo como '{os.path.basename(filepath)}' na sua Área de Trabalho.\n\nEnvie este arquivo para sua impressora térmica.")
-        
-        try: os.startfile(filepath)
-        except Exception: pass
+            
+            sucesso_impressao = print_raw_text(printer_name, text_receipt)
+            
+            if sucesso_impressao:
+                ui_effects.show_toast(self, "Enviado diretamente para impressora térmica!", "success")
+            else:
+                ui_effects.show_toast(self, f"Cupom salvo como TXT. Abra para imprimir.", "success")
+                try: os.startfile(filepath)
+                except Exception: pass

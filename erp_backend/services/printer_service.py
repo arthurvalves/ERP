@@ -8,10 +8,10 @@ def get_default_printer() -> str:
     if os.path.exists(CONFIG_FILE):
         try:
             with open(CONFIG_FILE, 'r', encoding='utf-8') as f:
-                return json.load(f).get("printer", "PDF (Salvar arquivo)")
+                return json.load(f).get("printer", "TXT (Salvar arquivo)")
         except Exception:
             pass
-    return "PDF (Salvar arquivo)"
+    return "TXT (Salvar arquivo)"
 
 def set_default_printer(printer_name: str):
     with open(CONFIG_FILE, 'w', encoding='utf-8') as f:
@@ -19,8 +19,9 @@ def set_default_printer(printer_name: str):
 
 def get_available_printers() -> list:
     # Em um ambiente real Windows, usaríamos win32print.EnumPrinters
-    # Aqui vamos mockar impressoras clássicas de balcão e a opção virtual PDF
+    # Aqui vamos mockar impressoras clássicas de balcão e a opção virtual PDF/TXT
     return [
+        "TXT (Salvar arquivo)",
         "PDF (Salvar arquivo)",
         "LPT1 (ESC/POS Direto)",
         "COM1 (ESC/POS Serial)",
@@ -142,3 +143,33 @@ def save_receipt_txt(text: str, filepath: str):
             f.write(text)
     except IOError as e:
         raise IOError(f"Não foi possível salvar o arquivo de texto do cupom: {e}") from e
+
+def print_raw_text(printer_name: str, text: str) -> bool:
+    """Envia o texto cru diretamente para a fila da impressora térmica usando pywin32."""
+    try:
+        import win32print
+        
+        # Converte para latin-1 (padrão de impressoras térmicas) ou cp850
+        raw_data = text.encode('latin-1', errors='replace') 
+        
+        hprinter = win32print.OpenPrinter(printer_name)
+        try:
+            win32print.StartDocPrinter(hprinter, 1, ("Cupom Thermal", None, "RAW"))
+            win32print.StartPagePrinter(hprinter)
+            win32print.WritePrinter(hprinter, raw_data)
+            
+            # Comando ESC/POS universal de corte de papel (Cut) e avanço de linhas
+            win32print.WritePrinter(hprinter, b"\n\n\n\n\n\x1d\x56\x00") 
+            
+            win32print.EndPagePrinter(hprinter)
+            win32print.EndDocPrinter(hprinter)
+        finally:
+            win32print.ClosePrinter(hprinter)
+            
+        return True
+    except ImportError:
+        print("pywin32 não instalado, fallback para os.startfile")
+        return False
+    except Exception as e:
+        print(f"Erro ao imprimir via win32print: {e}")
+        return False

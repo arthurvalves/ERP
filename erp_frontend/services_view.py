@@ -4,11 +4,13 @@ from erp_frontend.components.table import TableComponent
 from erp_backend.services import service_service
 from erp_frontend import theme
 
+from erp_frontend.components import ui_effects
+
 class ServiceModal(ctk.CTkToplevel):
     def __init__(self, master, service_id=None, on_save=None):
         super().__init__(master)
-        self.title("Editar Serviço" if service_id else "Novo Serviço")
-        self.geometry("500x450")
+        self.withdraw()
+        self.title("🛠️ Editar Serviço" if service_id else "🛠️ Novo Serviço")
         self.configure(fg_color=theme.BG)
         self.transient(master)
         self.grab_set()
@@ -20,36 +22,47 @@ class ServiceModal(ctk.CTkToplevel):
         if self.service_id:
             self.load_data()
 
+        self.bind("<Escape>", lambda e: self._close())
+        self.protocol("WM_DELETE_WINDOW", self._close)
+        self.after(10, self._show_window)
+        
+    def _show_window(self):
+        ui_effects.center_window(self, *theme.MODAL_SIZE_XL)
+        ui_effects.fade_in(self)
+
+    def _close(self):
+        ui_effects.fade_out_and_destroy(self)
+
     def setup_ui(self):
-        frame = ctk.CTkFrame(self, fg_color=theme.BG)
+        frame = ctk.CTkFrame(self, **theme.card_frame_kwargs())
         frame.pack(fill="both", expand=True, padx=20, pady=20)
 
-        ctk.CTkLabel(frame, text="Nome do Serviço:", font=theme.font_bold(14), text_color=theme.TEXT).pack(anchor="w")
-        self.ent_name = ctk.CTkEntry(frame, font=theme.font_body(14), fg_color=theme.CARD, border_color=theme.SECONDARY)
-        self.ent_name.pack(fill="x", pady=(0, 10))
+        ctk.CTkLabel(frame, text="Nome do Serviço:", font=theme.font_bold(14), text_color=theme.TEXT).pack(anchor="w", padx=10, pady=(10,0))
+        self.ent_name = ctk.CTkEntry(frame, font=theme.font_body(14), fg_color=theme.INPUT_BG, border_color=theme.SECONDARY, height=40)
+        self.ent_name.pack(fill="x", padx=10, pady=(0, 10))
 
-        ctk.CTkLabel(frame, text="SKU / Código:", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(anchor="w")
-        self.ent_sku = ctk.CTkEntry(frame, font=theme.font_body(14), fg_color=theme.CARD, border_color=theme.SECONDARY)
-        self.ent_sku.pack(fill="x", pady=(0, 10))
+        ctk.CTkLabel(frame, text="SKU / Código:", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(anchor="w", padx=10)
+        self.ent_sku = ctk.CTkEntry(frame, font=theme.font_body(14), fg_color=theme.INPUT_BG, border_color=theme.SECONDARY, height=40)
+        self.ent_sku.pack(fill="x", padx=10, pady=(0, 10))
 
-        ctk.CTkLabel(frame, text="Preço Padrão (R$):", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(anchor="w")
-        self.ent_price = ctk.CTkEntry(frame, font=theme.font_body(14), fg_color=theme.CARD, border_color=theme.SECONDARY)
-        self.ent_price.pack(fill="x", pady=(0, 10))
+        ctk.CTkLabel(frame, text="Preço Padrão (R$):", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(anchor="w", padx=10)
+        self.ent_price = ctk.CTkEntry(frame, font=theme.font_body(14), fg_color=theme.INPUT_BG, border_color=theme.SECONDARY, height=40)
+        self.ent_price.pack(fill="x", padx=10, pady=(0, 10))
 
-        ctk.CTkLabel(frame, text="Categoria:", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(anchor="w")
-        self.ent_category = ctk.CTkEntry(frame, font=theme.font_body(14), fg_color=theme.CARD, border_color=theme.SECONDARY)
-        self.ent_category.pack(fill="x", pady=(0, 10))
+        ctk.CTkLabel(frame, text="Categoria:", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(anchor="w", padx=10)
+        self.ent_category = ctk.CTkEntry(frame, font=theme.font_body(14), fg_color=theme.INPUT_BG, border_color=theme.SECONDARY, height=40)
+        self.ent_category.pack(fill="x", padx=10, pady=(0, 10))
 
-        ctk.CTkLabel(frame, text="Descrição:", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(anchor="w")
-        self.ent_description = ctk.CTkEntry(frame, font=theme.font_body(14), fg_color=theme.CARD, border_color=theme.SECONDARY)
-        self.ent_description.pack(fill="x", pady=(0, 20))
+        ctk.CTkLabel(frame, text="Descrição:", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(anchor="w", padx=10)
+        self.ent_description = ctk.CTkEntry(frame, font=theme.font_body(14), fg_color=theme.INPUT_BG, border_color=theme.SECONDARY, height=40)
+        self.ent_description.pack(fill="x", padx=10, pady=(0, 20))
 
-        btn_save = ctk.CTkButton(frame, text="SALVAR", command=self.save, height=44, **theme.btn_primary(font=theme.font_bold(16)))
-        btn_save.pack(fill="x", ipady=5)
+        btn_save = ctk.CTkButton(frame, text="✅ SALVAR", command=self.save, height=44, **theme.btn_primary(font=theme.font_bold(16)))
+        btn_save.pack(fill="x", padx=10, ipady=5, pady=(0,10))
 
     def load_data(self):
         from erp_backend.utils.db import fetchone
-        service = fetchone("SELECT * FROM services WHERE id = ?", (self.service_id,))
+        service = fetchone("SELECT id, sku, nome as name, preco_venda as standard_price, referencia as description, categoria_id as category FROM products WHERE id = ?", (self.service_id,))
         if service:
             self.ent_name.insert(0, service['name'])
             self.ent_sku.insert(0, service['sku'] or "")
@@ -60,7 +73,7 @@ class ServiceModal(ctk.CTkToplevel):
     def save(self):
         name = self.ent_name.get().strip()
         if not name:
-            messagebox.showerror("Erro", "O nome do serviço é obrigatório.")
+            ui_effects.show_toast(self, "O nome do serviço é obrigatório.", "error")
             return
 
         try:
@@ -80,9 +93,10 @@ class ServiceModal(ctk.CTkToplevel):
             service_service.create_or_update_service(service_data, self.service_id)
             if self.on_save:
                 self.on_save()
-            self.destroy()
+            ui_effects.show_toast(self.master, "Serviço salvo com sucesso!", "success")
+            self._close()
         except Exception as e:
-            messagebox.showerror("Erro ao Salvar", str(e))
+            ui_effects.show_toast(self, str(e), "error")
 
 class ServicesView(ctk.CTkFrame):
     def __init__(self, master, app_window, **kwargs):

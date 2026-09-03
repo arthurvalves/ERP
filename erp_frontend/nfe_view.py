@@ -109,13 +109,17 @@ class NFeView(ctk.CTkFrame):
             return
 
         item_index = int(selected[0])
+        item_values = self.table.item(selected[0], "values")
+        status = item_values[6] if len(item_values) > 6 else ""
+
+        if status == "OK":
+            messagebox.showinfo("Item Já Cadastrado", "Este item já existe no sistema e será apenas reabastecido no estoque. Não é possível editar suas propriedades por aqui.")
+            return
+
         if self.current_parsed_data and item_index < len(self.current_parsed_data['items']):
             item_data = self.current_parsed_data['items'][item_index]
 
-            # Adiciona a lógica para buscar a categoria adivinhada e passá-la para o modal
             conn = get_connection()
-            
-            # Busca o ID do fornecedor a partir do CNPJ da nota
             sup_cnpj = self.current_parsed_data['supplier']['cnpj']
             sup_row = conn.cursor().execute("SELECT id FROM suppliers WHERE cnpj = ?", (sup_cnpj,)).fetchone()
             supplier_id = sup_row[0] if sup_row else None
@@ -126,27 +130,31 @@ class NFeView(ctk.CTkFrame):
             initial_data = {
                 'nome': item_data.get('xProd'),
                 'sku': item_data.get('cProd'),
-                'referencia': item_data.get('cProd'),   # <-- Adicionado
+                'referencia': item_data.get('cProd'),
                 'codigo_barras': item_data.get('cEAN'),
                 'ncm': item_data.get('NCM'),
                 'custo': float(item_data.get('vUnCom', 0.0)),
                 'cfop_padrao': item_data.get('CFOP'),
                 'categoria_id': categoria_id,
-                'fornecedor_id': supplier_id, # <-- Adicionado
+                'fornecedor_id': supplier_id,
             }
             
             ProductModal(self, initial_data=initial_data, on_save=self.run_validation)
 
     def import_nfe(self, event=None):
+        from erp_frontend.components import ui_effects
         if self.step < 2 or not self.current_xml_content:
-            messagebox.showwarning("Ação Inválida", "Selecione e valide um arquivo XML primeiro.")
+            ui_effects.show_toast(self, "Selecione e valide um arquivo XML primeiro.", "warning")
             return
         try:
             result = process_nfe_xml(self.current_xml_content)
-            messagebox.showinfo("Sucesso", f"NF-e importada com sucesso!\nStatus: {result.get('status')}")
+            if result.get('status') == 'ignored':
+                ui_effects.show_toast(self, "Nota ignorada pois já havia sido importada.", "warning")
+            else:
+                ui_effects.show_toast(self, "NF-e importada e estoque abastecido com sucesso!", "success")
             self.reset_state()
         except Exception as e:
-            messagebox.showerror("Erro na Importação", f"Ocorreu um erro crítico: {e}")
+            ui_effects.show_toast(self, f"Erro crítico na importação: {e}", "error")
 
     def bind_shortcuts(self):
         self.app_window.bind("<F5>", lambda e: self.select_file())
@@ -173,6 +181,8 @@ class NFeView(ctk.CTkFrame):
         elif self.step == 3: self.import_nfe()
 
     def select_file(self, event=None):
+        from erp_backend.utils.db import get_connection
+        from erp_frontend.components import ui_effects
         path = filedialog.askopenfilename(filetypes=[("XML files", "*.xml")])
         if path:
             try:
@@ -181,10 +191,23 @@ class NFeView(ctk.CTkFrame):
 
                 self.current_parsed_data = parse_nfe_xml(self.current_xml_content)
                 header = self.current_parsed_data['header']
+                
+                # PREVINE IMPORTAÇÃO DUPLICADA LOGO NA ABERTURA
+                chave = header.get('chave_acesso')
+                if chave:
+                    conn = get_connection()
+                    cur = conn.cursor()
+                    cur.execute("SELECT id FROM purchases WHERE chave_acesso = ?", (chave,))
+                    if cur.fetchone():
+                        conn.close()
+                        ui_effects.show_toast(self, "Esta nota (XML) já foi importada anteriormente!", "error")
+                        return
+                    conn.close()
+
                 supplier = self.current_parsed_data['supplier']
 
                 self.lbl_fornecedor.configure(text=f"FORNECEDOR: {supplier.get('razao_social', 'Desconhecido')}", text_color=theme.TEXT)
-                self.lbl_chave.configure(text=f"CHAVE: {header.get('chave_acesso', 'Não encontrada')}", text_color=theme.TEXT)
+                self.lbl_chave.configure(text=f"CHAVE: {chave or 'Não encontrada'}", text_color=theme.TEXT)
                 self.lbl_totais.configure(text=f"EMISSÃO: {header.get('data_emissao', '--')}  |  TOTAL: R$ {header.get('valor_total', 0):.2f}", text_color=theme.SUCCESS)
 
                 self.step = 1
@@ -193,7 +216,7 @@ class NFeView(ctk.CTkFrame):
 
                 self.run_validation()
             except Exception as e:
-                messagebox.showerror("Erro", f"Erro ao ler XML: {e}")
+                ui_effects.show_toast(self, f"Erro ao ler XML: {e}", "error")
 
     def _normalize_string(self, s: str) -> str:
         return s.strip().upper() if s else ""
@@ -210,7 +233,9 @@ class NFeView(ctk.CTkFrame):
         self.step = 3
         self.btn_import.configure(state="normal")
         self.btn_simulate.configure(state="disabled")
-        messagebox.showinfo("Simulação Concluída", "Impacto da NF-e simulado. Verifique os totais e os status dos itens. Pressione [F10] para confirmar a importação.")
+        
+        from erp_frontend.components import ui_effects
+        ui_effects.show_toast(self, "Simulação concluída! Pressione [F10] para confirmar a importação.", "info", duration=5000)
 
     def run_validation(self):
         if self.step < 1 or not self.current_parsed_data: return
@@ -231,7 +256,7 @@ class NFeView(ctk.CTkFrame):
             matched = match_result['product']
             conf = match_result['confidence']
 
-            v_un = float(item['vUnCom'])
+            v_un = float(item.get('custo_real', item.get('vUnCom', 0.0)))
             q_com = float(item['qCom'])
 
             self.simulated_stats['items'] += 1

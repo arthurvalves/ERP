@@ -10,8 +10,10 @@ from erp_frontend import theme
 class QuoteModal(ctk.CTkToplevel):
     def __init__(self, master, quote_id=None, on_save=None):
         super().__init__(master)
-        self.title(f"Orçamento #{quote_id}" if quote_id else "Novo Orçamento")
         self.configure(fg_color=theme.BG)
+        self.withdraw()
+
+        self.title(f"Orçamento #{quote_id}" if quote_id else "Novo Orçamento")
         self.transient(master)
         self.grab_set()
 
@@ -23,58 +25,62 @@ class QuoteModal(ctk.CTkToplevel):
 
         self._setup_ui()
         self.load_data()
-        self.bind("<Escape>", lambda e: self.destroy())
-        self.after(10, self._center_window)
+        self.bind("<Escape>", lambda e: self.close())
+        self.after(10, self._show_window)
 
-    def _center_window(self):
-        self.update_idletasks()
-        width = 950
-        height = 700
-        screen_width = self.winfo_screenwidth()
-        screen_height = self.winfo_screenheight()
-        x = (screen_width // 2) - (width // 2)
-        y = (screen_height // 2) - (height // 2)
-        self.geometry(f'{width}x{height}+{x}+{y}')
-        self.resizable(False, False)
+    def _show_window(self):
+        from erp_frontend.components import ui_effects
+        ui_effects.center_window(self, *theme.MODAL_SIZE_XL)
+        ui_effects.fade_in(self)
+        
+    def close(self):
+        from erp_frontend.components import ui_effects
+        ui_effects.fade_out_and_destroy(self)
 
     def _setup_ui(self):
-        self.frame = ctk.CTkFrame(self, fg_color=theme.BG)
-        self.frame.pack(fill="both", expand=True, padx=15, pady=15)
+        # HEADER
+        header = ctk.CTkFrame(self, fg_color="transparent")
+        header.pack(fill="x", padx=20, pady=(20, 0))
+        ctk.CTkLabel(header, text="📝  " + (f"Orçamento #{self.quote_id}" if self.quote_id else "Novo Orçamento"), 
+                     font=theme.font_title(24), text_color=theme.TEXT).pack(side="left")
 
-        f_header = ctk.CTkFrame(self.frame, **theme.card_frame_kwargs())
-        f_header.pack(fill="x", pady=(0, 10), ipady=5)
+        self.frame = ctk.CTkFrame(self, **theme.card_frame_kwargs())
+        self.frame.pack(fill="both", expand=True, padx=20, pady=20)
+
+        f_header = ctk.CTkFrame(self.frame, fg_color="transparent")
+        f_header.pack(fill="x", pady=(10, 10), padx=10)
 
         f_placa = ctk.CTkFrame(f_header, fg_color="transparent")
         f_placa.pack(side="left", expand=True, fill="x", padx=10)
-        ctk.CTkLabel(f_placa, text="Placa (Pressione ENTER para buscar):", font=theme.font_bold(12), text_color=theme.TEXT_MUTED).pack(anchor="w")
-        self.ent_placa = ctk.CTkEntry(f_placa, font=theme.font_body(16), fg_color=theme.CARD_ALT, border_color=theme.SECONDARY)
+        ctk.CTkLabel(f_placa, text="🏷️ Placa (Pressione ENTER):", font=theme.font_bold(12), text_color=theme.TEXT_MUTED).pack(anchor="w")
+        self.ent_placa = ctk.CTkEntry(f_placa, height=35, font=theme.font_body(16), fg_color=theme.INPUT_BG, border_color=theme.SECONDARY)
         self.ent_placa.pack(fill="x")
         self.ent_placa.bind("<Return>", self.search_vehicle_by_plate)
 
-        self.lbl_vehicle_info = ctk.CTkLabel(f_header, text="Veículo: --", font=theme.font_body(14), text_color=theme.TEXT, anchor="w")
+        self.lbl_vehicle_info = ctk.CTkLabel(f_header, text="🚘 Veículo: --", font=theme.font_body(14), text_color=theme.TEXT, anchor="w")
         self.lbl_vehicle_info.pack(side="left", expand=True, fill="x", padx=10)
 
-        self.lbl_customer_info = ctk.CTkLabel(f_header, text="Cliente: --", font=theme.font_body(14), text_color=theme.TEXT, anchor="w")
+        self.lbl_customer_info = ctk.CTkLabel(f_header, text="👤 Cliente: --", font=theme.font_body(14), text_color=theme.TEXT, anchor="w")
         self.lbl_customer_info.pack(side="left", expand=True, fill="x", padx=10)
 
-        self.btn_edit_vehicle = ctk.CTkButton(f_header, text="EDITAR VEÍCULO", command=self.edit_vehicle, state="disabled", **theme.btn_secondary(font=theme.font_bold(12)))
+        self.btn_edit_vehicle = ctk.CTkButton(f_header, text="EDITAR", command=self.edit_vehicle, state="disabled", **theme.btn_secondary(font=theme.font_bold(12)))
         self.btn_edit_vehicle.pack(side="left", padx=10)
 
         f_add = ctk.CTkFrame(self.frame, fg_color=theme.CARD_ALT, corner_radius=theme.RADIUS)
-        f_add.pack(fill="x", padx=5, pady=10, ipady=5)
+        f_add.pack(fill="x", padx=15, pady=10, ipady=5)
 
-        ctk.CTkLabel(f_add, text="Inserir Peça ou Serviço:", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(side="left", padx=10)
-        self.ent_code = ctk.CTkEntry(f_add, placeholder_text="SKU ou Cód. Barras", width=250, font=theme.font_body(14), fg_color=theme.CARD, border_color=theme.SECONDARY)
+        ctk.CTkLabel(f_add, text="Inserir Peça/Serviço (SKU/Cód):", font=theme.font_bold(12), text_color=theme.TEXT_MUTED).pack(side="left", padx=10)
+        self.ent_code = ctk.CTkEntry(f_add, height=35, placeholder_text="SKU ou Cód. Barras", width=250, font=theme.font_body(14), fg_color=theme.INPUT_BG, border_color=theme.SECONDARY)
         self.ent_code.pack(side="left", padx=5)
         self.ent_code.bind("<Return>", lambda e: self.add_item())
 
-        ctk.CTkLabel(f_add, text="Qtd:", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(side="left", padx=5)
-        self.ent_qtd = ctk.CTkEntry(f_add, width=60, font=theme.font_body(14), fg_color=theme.CARD, border_color=theme.SECONDARY)
+        ctk.CTkLabel(f_add, text="Qtd:", font=theme.font_bold(12), text_color=theme.TEXT_MUTED).pack(side="left", padx=5)
+        self.ent_qtd = ctk.CTkEntry(f_add, height=35, width=60, font=theme.font_body(14), fg_color=theme.INPUT_BG, border_color=theme.SECONDARY)
         self.ent_qtd.insert(0, "1")
         self.ent_qtd.pack(side="left", padx=5)
         self.ent_qtd.bind("<Return>", lambda e: self.add_item())
 
-        btn_add = ctk.CTkButton(f_add, text="ADICIONAR", command=self.add_item, **theme.btn_primary())
+        btn_add = ctk.CTkButton(f_add, height=35, text="ADICIONAR", command=self.add_item, **theme.btn_secondary())
         btn_add.pack(side="left", padx=10)
 
         columns = ("TIPO", "CÓDIGO", "NOME", "QTD", "UNIT", "TOTAL")
@@ -83,13 +89,16 @@ class QuoteModal(ctk.CTkToplevel):
         self.table.bind("<Delete>", self.remove_item)
 
         f_footer = ctk.CTkFrame(self.frame, fg_color="transparent")
-        f_footer.pack(fill="x", side="bottom", padx=5, pady=10)
+        f_footer.pack(fill="x", side="bottom", padx=15, pady=(10, 5))
 
         self.lbl_tot_geral = ctk.CTkLabel(f_footer, text="TOTAL GERAL: R$ 0.00", font=theme.font_title(24), text_color=theme.PRIMARY)
-        self.lbl_tot_geral.pack(side="left", padx=20)
+        self.lbl_tot_geral.pack(side="left", padx=10)
 
-        btn_salvar = ctk.CTkButton(f_footer, text="SALVAR ORÇAMENTO", height=45, command=self.save, **theme.btn_primary(font=theme.font_bold(16)))
-        btn_salvar.pack(side="right", padx=20)
+        btn_salvar = ctk.CTkButton(f_footer, text="✅ SALVAR ORÇAMENTO", height=45, command=self.save, **theme.btn_primary(font=theme.font_bold(16)))
+        btn_salvar.pack(side="right", padx=10)
+        
+        btn_cancel = ctk.CTkButton(f_footer, text="CANCELAR", height=45, command=self.close, **theme.btn_secondary())
+        btn_cancel.pack(side="right", padx=10)
 
     def load_data(self):
         if not self.quote_id:
@@ -101,45 +110,64 @@ class QuoteModal(ctk.CTkToplevel):
             self.vehicle_id = quote_data.get('vehicle_id')
 
             if self.vehicle_id:
-                vehicle = vehicle_service.get_vehicle_by_id(self.vehicle_id)
-                if vehicle:
-                    self.ent_placa.insert(0, vehicle.plate)
-                    self.update_vehicle_and_customer_info(vehicle)
+                v = vehicle_service.get_vehicle_by_id(self.vehicle_id)
+                if v:
+                    self.ent_placa.insert(0, v.plate)
+                    self.lbl_vehicle_info.configure(text=f"🚘 Veículo: {v.brand} {v.model}")
                     self.btn_edit_vehicle.configure(state="normal")
-
+            
+            if self.customer_id:
+                c = customer_service.get_customer_by_id(self.customer_id)
+                if c:
+                    self.lbl_customer_info.configure(text=f"👤 Cliente: {c.nome_razao_social}")
+            
             for item in items_data:
                 self.items.append({
                     'product_id': item['product_id'],
-                    'tipo': 'servico' if item['is_servico'] else 'peca',
-                    'nome': item['nome'],
-                    'codigo': item['sku'] or item['codigo_barras'],
+                    'tipo': item['tipo'],
+                    'nome': item['product_name'],
+                    'codigo': item['product_code'],
                     'quantidade': item['quantidade'],
-                    'preco_unitario': item['preco_unitario'],
+                    'preco_unitario': item['preco_unitario']
                 })
+            self.refresh_items()
+
+    def refresh_items(self):
+        for item in self.table.get_children(): self.table.delete(item)
+        total = 0.0
+        for i, item in enumerate(self.items):
+            subtotal = item['quantidade'] * item['preco_unitario']
+            total += subtotal
+            self.table.insert("", "end", iid=str(i), values=(
+                f"[{item['tipo'].upper()}]", item['codigo'], item['nome'],
+                f"{item['quantidade']:.2f}", f"R$ {item['preco_unitario']:.2f}", f"R$ {subtotal:.2f}"
+            ))
+        self.lbl_tot_geral.configure(text=f"TOTAL GERAL: R$ {total:.2f}")
+
+    def remove_item(self, event=None):
+        selected = self.table.selection()
+        if not selected: return
+        idx = int(selected[0])
+        del self.items[idx]
         self.refresh_items()
 
     def search_vehicle_by_plate(self, event=None):
+        from erp_frontend.components import ui_effects
         plate = self.ent_placa.get().strip().upper()
         if not plate: return
-
         vehicle = vehicle_service.get_vehicle_by_plate(plate)
         if vehicle:
-            self.update_vehicle_and_customer_info(vehicle)
+            self.vehicle_id = vehicle.id
+            self.customer_id = vehicle.customer_id
+            self.lbl_vehicle_info.configure(text=f"🚘 Veículo: {vehicle.brand} {vehicle.model}")
             self.btn_edit_vehicle.configure(state="normal")
+            c = customer_service.get_customer_by_id(self.customer_id)
+            if c:
+                self.lbl_customer_info.configure(text=f"👤 Cliente: {c.nome_razao_social}")
         else:
-            if messagebox.askyesno("Veículo não encontrado", f"A placa '{plate}' não está registada.\nDeseja adicionar um novo veículo?"):
-                self.edit_vehicle(plate_suggestion=plate)
-
-    def update_vehicle_and_customer_info(self, vehicle, conn=None):
-        self.vehicle_id = vehicle.id
-        self.customer_id = vehicle.customer_id
-        self.lbl_vehicle_info.configure(text=f"Veículo: {vehicle.brand or ''} {vehicle.model or ''} ({vehicle.year or ''})")
-        customer = customer_service.get_customer_by_id(self.customer_id, conn=conn)
-        if customer:
-            self.lbl_customer_info.configure(text=f"Cliente: {customer.nome_razao_social}")
-        else:
-            self.lbl_customer_info.configure(text="Cliente não encontrado!", text_color=theme.DANGER)
-
+            ui_effects.show_toast(self, f"Veículo {plate} não encontrado.", "warning")
+            from erp_frontend.modals.customer_search_modal import CustomerSearchModal
+            CustomerSearchModal(self, on_select=self.on_customer_selected_for_new_vehicle)
     def edit_vehicle(self, plate_suggestion=None):
         if not self.customer_id:
             customer_id = CustomerSearchModal(self).get_input()
@@ -192,3 +220,37 @@ class QuoteModal(ctk.CTkToplevel):
         self.refresh_items()
         self.ent_code.focus_set()
       
+    def save(self):
+        from erp_frontend.components import ui_effects
+        from erp_backend.utils.db import transaction, execute_with_conn
+
+        if not hasattr(self, 'vehicle_id') or not self.vehicle_id:
+            ui_effects.show_toast(self, "Selecione um veículo válido.", "warning")
+            return
+            
+        if not self.items:
+            ui_effects.show_toast(self, "O orçamento precisa de itens.", "warning")
+            return
+
+        total = sum(i['quantidade'] * i['preco_unitario'] for i in self.items)
+        
+        try:
+            with transaction() as conn:
+                if self.quote_id:
+                    execute_with_conn(conn, "UPDATE quotes SET vehicle_id=?, customer_id=?, total=? WHERE id=?", 
+                                      (self.vehicle_id, getattr(self, 'customer_id', None), total, self.quote_id))
+                    execute_with_conn(conn, "DELETE FROM quote_items WHERE quote_id=?", (self.quote_id,))
+                    q_id = self.quote_id
+                else:
+                    q_id = execute_with_conn(conn, "INSERT INTO quotes (vehicle_id, customer_id, total) VALUES (?, ?, ?)", 
+                                             (self.vehicle_id, getattr(self, 'customer_id', None), total))
+                
+                for item in self.items:
+                    execute_with_conn(conn, "INSERT INTO quote_items (quote_id, product_id, quantidade, preco_unitario) VALUES (?, ?, ?, ?)",
+                                      (q_id, item['product_id'], item['quantidade'], item['preco_unitario']))
+            
+            ui_effects.show_toast(self.master, "Orçamento salvo com sucesso!", "success")
+            if getattr(self, 'on_save', None): self.on_save()
+            self.close()
+        except Exception as e:
+            ui_effects.show_toast(self, f"Erro ao salvar: {e}", "error")

@@ -68,6 +68,9 @@ class ReportsView(ctk.CTkFrame):
         ctk.CTkLabel(top_frame, text="Lista de Produtos com Estoque Baixo", font=theme.font_heading(20), text_color=theme.TEXT).pack(side="left")
         btn_refresh = ctk.CTkButton(top_frame, text="ATUALIZAR LISTA", command=self.load_suggestions_report, **theme.btn_primary())
         btn_refresh.pack(side="right")
+        
+        btn_pdf = ctk.CTkButton(top_frame, text="📄 GERAR PDF DE COMPRAS", command=self.generate_purchase_pdf, **theme.btn_secondary())
+        btn_pdf.pack(side="right", padx=(0, 10))
 
         columns = ("PRODUTO", "SKU", "ESTOQUE ATUAL", "ESTOQUE MÍNIMO", "SUGESTÃO DE COMPRA")
         self.suggestions_table = TableComponent(tab, columns)
@@ -188,3 +191,69 @@ class ReportsView(ctk.CTkFrame):
         self.sales_table.insert("", "end", values=("---", "---", "---"))
         self.sales_table.insert("", "end", values=("TOTAL GERAL", "", f"R$ {total_geral:.2f}"), tags=("total",))
         self.sales_table.tag_configure("total", font=theme.font_bold(14), foreground=theme.PRIMARY)
+
+    def generate_purchase_pdf(self):
+        import os
+        from fpdf import FPDF
+        from erp_backend.utils.db import get_connection
+        
+        suggestions = product_service.get_purchase_suggestions()
+        if not suggestions:
+            messagebox.showinfo("Tudo OK", "Não há produtos com estoque baixo para comprar.")
+            return
+            
+        pdf = FPDF()
+        pdf.add_page()
+        pdf.set_font("Arial", 'B', 16)
+        pdf.cell(0, 10, "LISTA DE REPOSICAO SUGERIDA (SMART)", ln=True, align='C')
+        pdf.set_font("Arial", '', 10)
+        pdf.cell(0, 10, f"Gerado em: {datetime.now().strftime('%d/%m/%Y %H:%M')}", ln=True, align='C')
+        pdf.ln(10)
+        
+        conn = get_connection()
+        conn.row_factory = __import__('sqlite3').Row
+        cur = conn.cursor()
+        
+        for row in suggestions:
+            suggestion_qty = max(0, (row['estoque_minimo'] or 0) - (row['estoque_atual'] or 0))
+            if suggestion_qty == 0: continue
+            
+            # Busca ultima compra
+            cur.execute('''
+                SELECT pi.valor_unitario, s.razao_social, p.data_emissao
+                FROM purchase_items pi
+                JOIN purchases p ON pi.purchase_id = p.id
+                JOIN suppliers s ON p.supplier_id = s.id
+                WHERE pi.product_id = ?
+                ORDER BY p.data_emissao DESC
+                LIMIT 1
+            ''', (row['id'],))
+            last_purchase = cur.fetchone()
+            
+            pdf.set_font("Arial", 'B', 12)
+            # FPDF has issues with unicode sometimes, lets encode replace
+            nome_prod = row['nome'].encode('latin-1', 'replace').decode('latin-1')
+            pdf.cell(0, 8, f"{nome_prod} (SKU: {row['sku']})", ln=True)
+            
+            pdf.set_font("Arial", '', 10)
+            pdf.cell(0, 6, f"   Sugerido Comprar: {suggestion_qty:.0f} un  (Estoque Atual: {row['estoque_atual'] or 0})", ln=True)
+            
+            if last_purchase:
+                fornecedor = last_purchase['razao_social']
+                if fornecedor: fornecedor = fornecedor.encode('latin-1', 'replace').decode('latin-1')
+                pdf.cell(0, 6, f"   Ultimo Fornecedor: {fornecedor}", ln=True)
+                pdf.cell(0, 6, f"   Ultimo Preco Pago: R$ {last_purchase['valor_unitario']:.2f}", ln=True)
+            else:
+                pdf.cell(0, 6, f"   Ultimo Fornecedor: Sem historico de XML importado.", ln=True)
+                
+            pdf.ln(5)
+            
+        conn.close()
+        
+        try:
+            desktop = os.path.join(os.path.join(os.environ['USERPROFILE']), 'Desktop')
+            filename = os.path.join(desktop, f"Lista_Compras_{datetime.now().strftime('%Y%m%d_%H%M')}.pdf")
+            pdf.output(filename)
+            os.startfile(filename)
+        except Exception as e:
+            messagebox.showerror("Erro", f"Nao foi possivel gerar o PDF.\n{e}")

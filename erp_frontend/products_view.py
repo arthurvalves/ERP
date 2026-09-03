@@ -4,11 +4,13 @@ from erp_frontend.components.table import TableComponent
 from erp_backend.services import categorization_service
 from erp_backend.utils.db import get_connection
 from erp_frontend import theme
+from erp_frontend.components import ui_effects
 
 class ProductModal(ctk.CTkToplevel):
     def __init__(self, master, product_id=None, initial_data=None, on_save=None):
         super().__init__(master)
-        self.title("Editar Produto" if product_id else "Novo Produto")
+        self.withdraw()
+        self.title("📦 Editar Produto" if product_id else "📦 Novo Produto")
         self.configure(fg_color=theme.BG)
         self.transient(master)
         self.grab_set()
@@ -20,19 +22,16 @@ class ProductModal(ctk.CTkToplevel):
 
         self.setup_ui()
         self.load_data()
-        self.bind("<Escape>", lambda e: self.destroy())
-        self.after(10, self._center_window)
+        self.bind("<Escape>", lambda e: self._close())
+        self.protocol("WM_DELETE_WINDOW", self._close)
+        self.after(10, self._show_window)
+        
+    def _show_window(self):
+        ui_effects.center_window(self, *theme.MODAL_SIZE_XL)
+        ui_effects.fade_in(self)
 
-    def _center_window(self):
-        self.update_idletasks()
-        width = 900
-        height = 800
-        screen_width = self.winfo_screenwidth()
-        screen_height = self.winfo_screenheight()
-        x = (screen_width // 2) - (width // 2)
-        y = (screen_height // 2) - (height // 2)
-        self.geometry(f'{width}x{height}+{x}+{y}')
-        self.resizable(False, False)
+    def _close(self):
+        ui_effects.fade_out_and_destroy(self)
 
     def get_categorias(self):
         return [
@@ -50,13 +49,13 @@ class ProductModal(ctk.CTkToplevel):
 
         ctk.CTkLabel(self.frame, text="Categoria:", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(anchor="w")
         self.cb_categoria = ctk.CTkOptionMenu(self.frame, values=self.get_categorias(),
-                                               fg_color=theme.SECONDARY, button_color=theme.SECONDARY, button_hover_color=theme.PRIMARY)
+                                               fg_color=theme.SECONDARY, button_color=theme.SECONDARY, button_hover_color=theme.PRIMARY, height=40)
         self.cb_categoria.pack(fill="x", pady=(0, 10))
 
         self.cb_categoria.configure(command=self.aplicar_margem_categoria)
 
         ctk.CTkLabel(self.frame, text="Nome do Produto:", font=theme.font_bold(14), text_color=theme.TEXT).pack(anchor="w", pady=(10, 0))
-        self.ent_nome = ctk.CTkEntry(self.frame, font=theme.font_body(14), width=400, fg_color=theme.CARD, border_color=theme.SECONDARY)
+        self.ent_nome = ctk.CTkEntry(self.frame, font=theme.font_body(14), width=400, fg_color=theme.INPUT_BG, border_color=theme.SECONDARY, height=40)
         self.ent_nome.pack(fill="x", pady=(0, 10))
 
         row1 = ctk.CTkFrame(self.frame, fg_color="transparent")
@@ -65,19 +64,19 @@ class ProductModal(ctk.CTkToplevel):
         f_sku = ctk.CTkFrame(row1, fg_color="transparent")
         f_sku.pack(side="left", fill="x", expand=True, padx=(0, 5))
         ctk.CTkLabel(f_sku, text="SKU / Referência:", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(anchor="w")
-        self.ent_sku = ctk.CTkEntry(f_sku, font=theme.font_body(14), fg_color=theme.CARD, border_color=theme.SECONDARY)
+        self.ent_sku = ctk.CTkEntry(f_sku, font=theme.font_body(14), fg_color=theme.INPUT_BG, border_color=theme.SECONDARY, height=40)
         self.ent_sku.pack(fill="x")
 
         f_ean = ctk.CTkFrame(row1, fg_color="transparent")
         f_ean.pack(side="left", fill="x", expand=True, padx=(5, 0))
         ctk.CTkLabel(f_ean, text="EAN:", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(anchor="w")
-        self.ent_ean = ctk.CTkEntry(f_ean, font=theme.font_body(14), fg_color=theme.CARD, border_color=theme.SECONDARY)
+        self.ent_ean = ctk.CTkEntry(f_ean, font=theme.font_body(14), fg_color=theme.INPUT_BG, border_color=theme.SECONDARY, height=40)
         self.ent_ean.pack(fill="x")
 
         f_ncm = ctk.CTkFrame(row1, fg_color="transparent")
         f_ncm.pack(side="left", fill="x", expand=True, padx=(5, 0))
         ctk.CTkLabel(f_ncm, text="NCM:", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(anchor="w")
-        self.ent_ncm = ctk.CTkEntry(f_ncm, font=theme.font_body(14), fg_color=theme.CARD, border_color=theme.SECONDARY, state='readonly')
+        self.ent_ncm = ctk.CTkEntry(f_ncm, font=theme.font_body(14), fg_color=theme.INPUT_BG, border_color=theme.SECONDARY, state='readonly', height=40)
         self.ent_ncm.pack(fill="x")
 
         row1_5 = ctk.CTkFrame(self.frame, fg_color="transparent")
@@ -86,18 +85,18 @@ class ProductModal(ctk.CTkToplevel):
         f_cfop = ctk.CTkFrame(row1_5, fg_color="transparent")
         f_cfop.pack(side="left", fill="x", expand=True, padx=(0, 5))
         ctk.CTkLabel(f_cfop, text="CFOP Padrão:", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(anchor="w")
-        self.ent_cfop = ctk.CTkEntry(f_cfop, font=theme.font_body(14), fg_color=theme.CARD, border_color=theme.SECONDARY)
+        self.ent_cfop = ctk.CTkEntry(f_cfop, font=theme.font_body(14), fg_color=theme.INPUT_BG, border_color=theme.SECONDARY, height=40)
         self.ent_cfop.pack(fill="x")
 
         f_tipo = ctk.CTkFrame(row1_5, fg_color="transparent")
         f_tipo.pack(side="left", fill="x", expand=True, padx=(5, 0))
         ctk.CTkLabel(f_tipo, text="Tipo de Item:", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(anchor="w")
         self.cb_tipo = ctk.CTkOptionMenu(f_tipo, values=["Produto", "Serviço"],
-                                          fg_color=theme.SECONDARY, button_color=theme.SECONDARY, button_hover_color=theme.PRIMARY)
+                                          fg_color=theme.SECONDARY, button_color=theme.SECONDARY, button_hover_color=theme.PRIMARY, height=40)
         self.cb_tipo.pack(fill="x")
 
         ctk.CTkLabel(self.frame, text="Custo Unitário (R$):", font=theme.font_bold(14), text_color=theme.TEXT).pack(anchor="w", pady=(15, 0))
-        self.ent_custo = ctk.CTkEntry(self.frame, font=theme.font_body(14), width=200, fg_color=theme.CARD, border_color=theme.SECONDARY)
+        self.ent_custo = ctk.CTkEntry(self.frame, font=theme.font_body(14), width=200, fg_color=theme.INPUT_BG, border_color=theme.SECONDARY, height=40)
         self.ent_custo.pack(anchor="w", pady=(0, 10))
         self.ent_custo.bind("<KeyRelease>", self.on_cost_change)
 
@@ -107,19 +106,19 @@ class ProductModal(ctk.CTkToplevel):
         f_atacado = ctk.CTkFrame(row2, fg_color="transparent")
         f_atacado.pack(side="left", fill="x", expand=True, padx=(0, 5))
         ctk.CTkLabel(f_atacado, text="Preço Atacado (R$):", font=theme.font_bold(14), text_color=theme.PRIMARY).pack(anchor="w")
-        self.ent_atacado = ctk.CTkEntry(f_atacado, font=theme.font_bold(16), fg_color=theme.CARD, border_color=theme.SECONDARY)
+        self.ent_atacado = ctk.CTkEntry(f_atacado, font=theme.font_bold(16), fg_color=theme.INPUT_BG, border_color=theme.SECONDARY, height=40)
         self.ent_atacado.pack(fill="x")
 
         f_preco_container = ctk.CTkFrame(row2, fg_color="transparent")
         f_preco_container.pack(side="left", fill="x", expand=True, padx=(5, 0))
 
         ctk.CTkLabel(f_preco_container, text="Preço Varejo (R$):", font=theme.font_bold(16), text_color=theme.SUCCESS).pack(anchor="w")
-        self.ent_preco = ctk.CTkEntry(f_preco_container, font=theme.font_title(24), text_color=theme.TEXT, fg_color=theme.CARD, border_color=theme.SECONDARY)
+        self.ent_preco = ctk.CTkEntry(f_preco_container, font=theme.font_title(24), text_color=theme.TEXT, fg_color=theme.INPUT_BG, border_color=theme.SECONDARY, height=40)
         self.ent_preco.pack(fill="x", pady=(0, 10))
         self.ent_preco.bind("<KeyRelease>", self.on_price_change)
 
         ctk.CTkLabel(f_preco_container, text="Margem Lucro (%):", font=theme.font_bold(12), text_color=theme.INFO).pack(anchor="w")
-        self.ent_margem = ctk.CTkEntry(f_preco_container, font=theme.font_bold(14), fg_color=theme.CARD, border_color=theme.SECONDARY)
+        self.ent_margem = ctk.CTkEntry(f_preco_container, font=theme.font_bold(14), fg_color=theme.INPUT_BG, border_color=theme.SECONDARY, height=40)
         self.ent_margem.pack(fill="x")
         self.ent_margem.bind("<KeyRelease>", self.on_margin_change)
 
@@ -129,20 +128,20 @@ class ProductModal(ctk.CTkToplevel):
         f_min_stock = ctk.CTkFrame(row3, fg_color="transparent")
         f_min_stock.pack(side="left", fill="x", expand=True, padx=(0, 5))
         ctk.CTkLabel(f_min_stock, text="Estoque Mínimo:", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(anchor="w")
-        self.ent_min_stock = ctk.CTkEntry(f_min_stock, font=theme.font_body(14), fg_color=theme.CARD, border_color=theme.SECONDARY)
+        self.ent_min_stock = ctk.CTkEntry(f_min_stock, font=theme.font_body(14), fg_color=theme.INPUT_BG, border_color=theme.SECONDARY, height=40)
         self.ent_min_stock.pack(fill="x")
 
         f_max_stock = ctk.CTkFrame(row3, fg_color="transparent")
         f_max_stock.pack(side="left", fill="x", expand=True, padx=(5, 0))
         ctk.CTkLabel(f_max_stock, text="Estoque Máximo:", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(anchor="w")
-        self.ent_max_stock = ctk.CTkEntry(f_max_stock, font=theme.font_body(14), fg_color=theme.CARD, border_color=theme.SECONDARY)
+        self.ent_max_stock = ctk.CTkEntry(f_max_stock, font=theme.font_body(14), fg_color=theme.INPUT_BG, border_color=theme.SECONDARY, height=40)
         self.ent_max_stock.pack(fill="x")
 
         footer = ctk.CTkFrame(self.frame, fg_color="transparent")
         footer.pack(fill="x", side="bottom", pady=20)
 
-        ctk.CTkButton(footer, text="SALVAR", command=self.save, **theme.btn_primary(font=theme.font_bold(16))).pack(side="right", padx=5)
-        ctk.CTkButton(footer, text="CANCELAR", command=self.destroy, **theme.btn_danger()).pack(side="right", padx=5)
+        ctk.CTkButton(footer, text="✅ SALVAR", command=self.save, height=40, **theme.btn_primary(font=theme.font_bold(16))).pack(side="right", padx=5)
+        ctk.CTkButton(footer, text="❌ CANCELAR", command=self._close, height=40, **theme.btn_danger()).pack(side="right", padx=5)
 
     def aplicar_margem_categoria(self, nome_categoria):
         try:
@@ -285,15 +284,16 @@ class ProductModal(ctk.CTkToplevel):
             min_stock = float(self.ent_min_stock.get().replace(",", "."))
             max_stock = float(self.ent_max_stock.get().replace(",", "."))
         except ValueError:
-            messagebox.showerror("Erro", "Valores numéricos inválidos.")
-            return
-
-        if not all(c.isalnum() or c.isspace() for c in nome):
-            messagebox.showerror("Erro de Validação", "O nome do produto deve conter apenas letras, números e espaços.")
+            ui_effects.show_toast(self, "Valores numéricos inválidos.", "error")
             return
 
         if not nome:
-            messagebox.showerror("Erro", "Nome é obrigatório.")
+            ui_effects.show_toast(self, "Nome é obrigatório.", "error")
+            return
+
+        # Validação do Preço de Varejo
+        if preco <= 0:
+            ui_effects.show_toast(self, "O Preço de Varejo deve ser maior que zero.", "error")
             return
 
         conn = get_connection()
@@ -327,10 +327,11 @@ class ProductModal(ctk.CTkToplevel):
             conn.commit()
             if self.on_save:
                 self.on_save()
-            self.destroy()
+            ui_effects.show_toast(self.master, "Produto salvo com sucesso!", "success")
+            self._close()
         except Exception as e:
             conn.rollback()
-            messagebox.showerror("Erro ao Salvar", str(e))
+            ui_effects.show_toast(self, str(e), "error")
         finally:
             conn.close()
 

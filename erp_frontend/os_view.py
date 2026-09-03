@@ -7,11 +7,13 @@ from erp_backend.services import vehicle_service, customer_service, user_service
 from erp_frontend.modals.customer_search_modal import CustomerSearchModal
 from erp_frontend.modals.vehicle_modal import VehicleModal
 from erp_frontend import theme
+from erp_frontend.components import ui_effects
 
 class OSModal(ctk.CTkToplevel):
     def __init__(self, master, os_id=None, on_save=None):
         super().__init__(master)
-        self.title(f"Ordem de Serviço #{os_id}" if os_id else "Nova Ordem de Serviço")
+        self.withdraw()
+        self.title(f"🛠️ Ordem de Serviço #{os_id}" if os_id else "🛠️ Nova Ordem de Serviço")
         self.configure(fg_color=theme.BG)
         self.transient(master)
         self.grab_set()
@@ -25,19 +27,16 @@ class OSModal(ctk.CTkToplevel):
 
         self.setup_ui()
         self.load_data()
-        self.bind("<Escape>", lambda e: self.destroy())
-        self.after(10, self._center_window)
+        self.bind("<Escape>", lambda e: self._close())
+        self.protocol("WM_DELETE_WINDOW", self._close)
+        self.after(10, self._show_window)
+        
+    def _show_window(self):
+        ui_effects.center_window(self, *theme.MODAL_SIZE_XL)
+        ui_effects.fade_in(self)
 
-    def _center_window(self):
-        self.update_idletasks()
-        width = 1200
-        height = 800
-        screen_width = self.winfo_screenwidth()
-        screen_height = self.winfo_screenheight()
-        x = (screen_width // 2) - (width // 2)
-        y = (screen_height // 2) - (height // 2)
-        self.geometry(f'{width}x{height}+{x}+{y}')
-        self.resizable(False, False)
+    def _close(self):
+        ui_effects.fade_out_and_destroy(self)
 
     def setup_ui(self):
         self.frame = ctk.CTkFrame(self, fg_color=theme.BG)
@@ -48,8 +47,8 @@ class OSModal(ctk.CTkToplevel):
 
         f_placa = ctk.CTkFrame(f_header, fg_color="transparent")
         f_placa.pack(side="left", expand=True, fill="x", padx=10)
-        ctk.CTkLabel(f_placa, text="Placa (Pressione ENTER para buscar):", font=theme.font_bold(12), text_color=theme.TEXT_MUTED).pack(anchor="w")
-        self.ent_placa = ctk.CTkEntry(f_placa, font=theme.font_body(16), fg_color=theme.CARD_ALT, border_color=theme.SECONDARY)
+        ctk.CTkLabel(f_placa, text="Placa (Pressione ENTER):", font=theme.font_bold(12), text_color=theme.TEXT_MUTED).pack(anchor="w")
+        self.ent_placa = ctk.CTkEntry(f_placa, font=theme.font_body(16), fg_color=theme.INPUT_BG, border_color=theme.SECONDARY, height=40)
         self.ent_placa.pack(fill="x")
         self.ent_placa.bind("<Return>", self.search_vehicle_by_plate)
 
@@ -59,14 +58,14 @@ class OSModal(ctk.CTkToplevel):
         self.lbl_customer_info = ctk.CTkLabel(f_header, text="Cliente: --", font=theme.font_body(14), text_color=theme.TEXT, anchor="w")
         self.lbl_customer_info.pack(side="left", expand=True, fill="x", padx=10)
 
-        self.btn_edit_vehicle = ctk.CTkButton(f_header, text="EDITAR VEÍCULO", command=self.edit_vehicle, state="disabled",
+        self.btn_edit_vehicle = ctk.CTkButton(f_header, text="✏️ EDITAR VEÍCULO", command=self.edit_vehicle, state="disabled", height=40,
                                                **theme.btn_secondary(font=theme.font_bold(12)))
         self.btn_edit_vehicle.pack(side="left", padx=10)
 
         f_km = ctk.CTkFrame(f_header, fg_color="transparent")
         f_km.pack(side="left", expand=True, fill="x", padx=10)
         ctk.CTkLabel(f_km, text="KM Atual:", font=theme.font_bold(12), text_color=theme.TEXT_MUTED).pack(anchor="w")
-        self.ent_km = ctk.CTkEntry(f_km, font=theme.font_body(16), fg_color=theme.CARD_ALT, border_color=theme.SECONDARY)
+        self.ent_km = ctk.CTkEntry(f_km, font=theme.font_body(16), fg_color=theme.INPUT_BG, border_color=theme.SECONDARY, height=40)
         self.ent_km.pack(fill="x")
 
         f_status = ctk.CTkFrame(f_header, fg_color="transparent")
@@ -74,51 +73,55 @@ class OSModal(ctk.CTkToplevel):
         ctk.CTkLabel(f_status, text="Status do Atendimento:", font=theme.font_bold(12), text_color=theme.TEXT_MUTED).pack(anchor="w")
         self.cb_status = ctk.CTkOptionMenu(f_status, values=["Aberta", "Em Andamento", "Aguardando Peça", "Concluída", "Faturada", "Cancelada"],
                                             font=theme.font_body(14), fg_color=theme.SECONDARY, button_color=theme.SECONDARY,
-                                            button_hover_color=theme.PRIMARY)
+                                            button_hover_color=theme.PRIMARY, height=40)
         self.cb_status.pack(fill="x")
 
         f_schedule = ctk.CTkFrame(self.frame, **theme.card_frame_kwargs())
         f_schedule.pack(fill="x", pady=10, ipady=5)
 
-        ctk.CTkLabel(f_schedule, text="Agendamento:", font=theme.font_bold(12), text_color=theme.TEXT_MUTED).pack(side="left", padx=10)
+        ctk.CTkLabel(f_schedule, text="📅 Agendamento:", font=theme.font_bold(12), text_color=theme.TEXT_MUTED).pack(side="left", padx=10)
 
         ctk.CTkLabel(f_schedule, text="Data:", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(side="left", padx=(10, 5))
-        self.ent_schedule_date = ctk.CTkEntry(f_schedule, placeholder_text="DD/MM/AAAA", width=120, fg_color=theme.CARD_ALT, border_color=theme.SECONDARY)
+        self.ent_schedule_date = ctk.CTkEntry(f_schedule, placeholder_text="DD/MM/AAAA", width=120, fg_color=theme.INPUT_BG, border_color=theme.SECONDARY, height=40)
         self.ent_schedule_date.pack(side="left")
 
         ctk.CTkLabel(f_schedule, text="Hora:", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(side="left", padx=(10, 5))
-        self.ent_schedule_time = ctk.CTkEntry(f_schedule, placeholder_text="HH:MM", width=80, fg_color=theme.CARD_ALT, border_color=theme.SECONDARY)
+        self.ent_schedule_time = ctk.CTkEntry(f_schedule, placeholder_text="HH:MM", width=80, fg_color=theme.INPUT_BG, border_color=theme.SECONDARY, height=40)
         self.ent_schedule_time.pack(side="left")
 
-        ctk.CTkLabel(self.frame, text="Serviço a ser executado / Relato do Cliente:", font=theme.font_bold(14), text_color=theme.TEXT).pack(anchor="w", padx=5)
-        self.txt_desc = ctk.CTkTextbox(self.frame, height=80, font=theme.font_body(14), fg_color=theme.CARD_ALT)
+        ctk.CTkLabel(self.frame, text="📝 Serviço a ser executado / Relato do Cliente:", font=theme.font_bold(14), text_color=theme.TEXT).pack(anchor="w", padx=5)
+        self.txt_desc = ctk.CTkTextbox(self.frame, height=80, font=theme.font_body(14), fg_color=theme.INPUT_BG)
         self.txt_desc.pack(fill="x", padx=5, pady=(0, 15))
 
         f_add = ctk.CTkFrame(self.frame, fg_color=theme.CARD_ALT, corner_radius=theme.RADIUS)
         f_add.pack(fill="x", padx=5, pady=(0, 10), ipady=5)
 
-        ctk.CTkLabel(f_add, text="Inserir Peça ou Serviço:", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(side="left", padx=10)
-        self.ent_code = ctk.CTkEntry(f_add, placeholder_text="SKU ou Cód. Barras", width=250, font=theme.font_body(14), fg_color=theme.CARD, border_color=theme.SECONDARY)
+        ctk.CTkLabel(f_add, text="Inserir Peça/Serviço:", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(side="left", padx=10)
+        self.ent_code = ctk.CTkEntry(f_add, placeholder_text="SKU ou Cód. Barras", width=250, font=theme.font_body(14), fg_color=theme.INPUT_BG, border_color=theme.SECONDARY, height=40)
         self.ent_code.pack(side="left", padx=5)
         self.ent_code.bind("<Return>", lambda e: self.add_item())
 
         ctk.CTkLabel(f_add, text="Qtd:", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(side="left", padx=5)
-        self.ent_qtd = ctk.CTkEntry(f_add, width=60, font=theme.font_body(14), fg_color=theme.CARD, border_color=theme.SECONDARY)
+        self.ent_qtd = ctk.CTkEntry(f_add, width=60, font=theme.font_body(14), fg_color=theme.INPUT_BG, border_color=theme.SECONDARY, height=40)
         self.ent_qtd.insert(0, "1")
         self.ent_qtd.pack(side="left", padx=5)
         self.ent_qtd.bind("<Return>", lambda e: self.add_item())
 
-        btn_add = ctk.CTkButton(f_add, text="ADICIONAR", command=self.add_item, **theme.btn_primary())
+        btn_add = ctk.CTkButton(f_add, text="➕ ADICIONAR", command=self.add_item, height=40, **theme.btn_primary())
         btn_add.pack(side="left", padx=10)
 
         ctk.CTkLabel(f_add, text="Técnico:", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(side="left", padx=(20, 5))
         technician_names = [tech['username'] for tech in self.technicians]
         self.cb_technician = ctk.CTkOptionMenu(f_add, values=technician_names, width=150, font=theme.font_body(14),
-                                                fg_color=theme.SECONDARY, button_color=theme.SECONDARY, button_hover_color=theme.PRIMARY)
+                                                fg_color=theme.SECONDARY, button_color=theme.SECONDARY, button_hover_color=theme.PRIMARY, height=40)
         if technician_names: self.cb_technician.set(technician_names[0])
         self.cb_technician.pack(side="left")
 
-        ctk.CTkLabel(f_add, text="[DEL] para remover item selecionado", text_color=theme.TEXT_MUTED, font=theme.font_body(10)).pack(side="right", padx=10)
+        self.custom_commission = None
+        self.btn_commission = ctk.CTkButton(f_add, text="% COMISSÃO NORMAL", width=120, height=40, command=self.set_custom_commission, **theme.btn_outline())
+        self.btn_commission.pack(side="left", padx=(10, 0))
+
+        ctk.CTkLabel(f_add, text="[DEL] remover item selecionado", text_color=theme.TEXT_MUTED, font=theme.font_body(10)).pack(side="right", padx=10)
 
         columns = ("TIPO", "CÓDIGO", "NOME", "QTD", "UNIT", "TOTAL")
         self.table = TableComponent(self.frame, columns)
@@ -155,23 +158,23 @@ class OSModal(ctk.CTkToplevel):
         ctk.CTkLabel(f_actions, text="Forma Pgto:", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(side="left", padx=5)
         self.cb_pagamento = ctk.CTkOptionMenu(f_actions, values=["DINHEIRO", "PIX", "CARTÃO CRÉDITO", "CARTÃO DÉBITO", "CREDIARIO", "MISTO"],
                                                width=140, command=self.toggle_installments_entry,
-                                               fg_color=theme.SECONDARY, button_color=theme.SECONDARY, button_hover_color=theme.PRIMARY)
+                                               fg_color=theme.SECONDARY, button_color=theme.SECONDARY, button_hover_color=theme.PRIMARY, height=45)
         self.cb_pagamento.pack(side="left", padx=5)
 
         self.f_installments = ctk.CTkFrame(f_actions, fg_color="transparent")
         ctk.CTkLabel(self.f_installments, text="Parcelas:", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(side="left", padx=(10, 5))
-        self.ent_installments = ctk.CTkEntry(self.f_installments, width=50, font=theme.font_body(14), fg_color=theme.CARD, border_color=theme.SECONDARY)
+        self.ent_installments = ctk.CTkEntry(self.f_installments, width=50, font=theme.font_body(14), fg_color=theme.INPUT_BG, border_color=theme.SECONDARY, height=45)
         self.ent_installments.insert(0, "1")
         self.ent_installments.pack(side="left")
 
-        btn_faturar = ctk.CTkButton(f_actions, text="FATURAR E COBRAR", height=45, command=self.faturar, **theme.btn_success(font=theme.font_bold(16)))
+        btn_faturar = ctk.CTkButton(f_actions, text="💳 FATURAR", height=45, command=self.faturar, **theme.btn_success(font=theme.font_bold(16)))
         btn_faturar.pack(side="right", padx=5)
 
-        btn_share = ctk.CTkButton(f_actions, text="AÇÕES (WHATSAPP / PDF)", height=45, command=self.open_post_action,
+        btn_share = ctk.CTkButton(f_actions, text="🔗 AÇÕES (WPP/PDF)", height=45, command=self.open_post_action,
                                    **theme.btn_secondary(fg_color="#a855f7", hover_color="#9333ea", text_color="#ffffff", font=theme.font_bold(16)))
         btn_share.pack(side="right", padx=5)
 
-        btn_salvar = ctk.CTkButton(f_actions, text="SALVAR OS", height=45, command=self.save, **theme.btn_primary(font=theme.font_bold(16)))
+        btn_salvar = ctk.CTkButton(f_actions, text="✅ SALVAR OS", height=45, command=self.save, **theme.btn_primary(font=theme.font_bold(16)))
         btn_salvar.pack(side="right", padx=5)
 
     def load_data(self):
@@ -253,7 +256,7 @@ class OSModal(ctk.CTkToplevel):
         if not self.customer_id:
             customer_id = CustomerSearchModal(self).get_input()
             if not customer_id:
-                messagebox.showwarning("Aviso", "É necessário selecionar um cliente para adicionar ou editar um veículo.")
+                ui_effects.show_toast(self, "Selecione um cliente para adicionar ou editar um veículo.", "warning")
                 return
             self.customer_id = customer_id
 
@@ -277,6 +280,24 @@ class OSModal(ctk.CTkToplevel):
             self.f_installments.pack(side="left", padx=5)
         else:
             self.f_installments.pack_forget()
+
+    def set_custom_commission(self):
+        dialog = ctk.CTkInputDialog(text="Digite a % de comissão para este serviço (Ex: 50 para 50%):", title="Comissão do Técnico")
+        val = dialog.get_input()
+        if not val:
+            self.custom_commission = None
+            self.btn_commission.configure(text="% COMISSÃO NORMAL")
+            return
+        
+        try:
+            val_float = float(val.replace(",", ".").replace("%", ""))
+            self.custom_commission = val_float / 100.0
+            self.btn_commission.configure(text=f"% COMISSÃO: {val_float}%")
+        except ValueError:
+            from erp_frontend.components import ui_effects
+            ui_effects.show_toast(self, "Valor inválido para comissão.", "error")
+            self.custom_commission = None
+            self.btn_commission.configure(text="% COMISSÃO NORMAL")
 
     def add_item(self):
         code = self.ent_code.get().strip()
@@ -302,7 +323,7 @@ class OSModal(ctk.CTkToplevel):
         conn.close()
 
         if not row:
-            messagebox.showwarning("Não Encontrado", f"Peça/Serviço '{code}' não localizado no sistema.")
+            ui_effects.show_toast(self, f"Peça/Serviço '{code}' não localizado.", "warning")
             return
 
         self.items.append({
@@ -314,7 +335,8 @@ class OSModal(ctk.CTkToplevel):
             'preco_unitario': row['preco_venda'] or 0.0,
             'desconto_item': 0.0,
             'technician_id': technician_id,
-            'technician_name': technician_name
+            'technician_name': technician_name,
+            'commission_rate': self.custom_commission
         })
 
         self.ent_code.delete(0, 'end')
@@ -363,7 +385,7 @@ class OSModal(ctk.CTkToplevel):
         schedule_datetime_str = None
 
         if not self.vehicle_id or not self.customer_id:
-            messagebox.showerror("Erro", "É obrigatório associar um veículo e um cliente à Ordem de Serviço.")
+            ui_effects.show_toast(self, "Associe um veículo e cliente à OS.", "error")
             return False
 
         t_pecas = sum((i['quantidade'] * i['preco_unitario']) - i.get('desconto_item', 0.0) for i in self.items if i['tipo'] == 'peca')
@@ -378,7 +400,7 @@ class OSModal(ctk.CTkToplevel):
                 dt_obj = datetime.strptime(f"{schedule_date} {schedule_time}", '%d/%m/%Y %H:%M')
                 schedule_datetime_str = dt_obj.strftime('%Y-%m-%d %H:%M:%S')
             except ValueError:
-                messagebox.showerror("Erro de Formato", "Data ou hora do agendamento em formato inválido. Use DD/MM/AAAA e HH:MM.")
+                ui_effects.show_toast(self, "Data/hora inválida. Use DD/MM/AAAA e HH:MM.", "error")
                 return False
 
         conn = get_connection()
@@ -401,10 +423,11 @@ class OSModal(ctk.CTkToplevel):
                             (self.os_id, item['product_id'], item['tipo'], item['quantidade'], item['preco_unitario'], item.get('desconto_item', 0.0)))
             conn.commit()
             if self.on_save: self.on_save()
+            ui_effects.show_toast(self.master, "OS salva com sucesso!", "success")
             return True
         except Exception as e:
             conn.rollback()
-            messagebox.showerror("Erro ao Salvar OS", str(e))
+            ui_effects.show_toast(self, f"Erro ao salvar: {str(e)}", "error")
             return False
         finally:
             conn.close()
@@ -431,11 +454,11 @@ class OSModal(ctk.CTkToplevel):
 
     def faturar(self):
         if self.cb_status.get() == "Faturada":
-            messagebox.showwarning("Aviso", "Esta Ordem de Serviço já foi faturada no caixa.")
+            ui_effects.show_toast(self, "Esta OS já foi faturada.", "warning")
             return
 
         if not self.items:
-            messagebox.showwarning("Aviso", "A OS não possui itens ou serviços para ser faturada.")
+            ui_effects.show_toast(self, "A OS não possui itens para faturar.", "warning")
             return
 
         if not self.save(): return
@@ -458,7 +481,7 @@ class OSModal(ctk.CTkToplevel):
                         installments = int(self.ent_installments.get())
                         if installments <= 0: raise ValueError()
                     except ValueError:
-                        messagebox.showerror("Erro", "Número de parcelas inválido para o crediário.")
+                        ui_effects.show_toast(self, "Número de parcelas inválido.", "error")
                         return
 
                 sale_id = create_sale(self.customer_id, t_geral, 0.0, payment_method, installments, conn=conn)
@@ -469,6 +492,33 @@ class OSModal(ctk.CTkToplevel):
                 
                 # Atualiza o status da OS na mesma transação
                 conn.execute("UPDATE service_orders SET status='Faturada', data_fechamento=CURRENT_TIMESTAMP WHERE id=?", (self.os_id,))
+                
+                # NOVO: Automação de Comissionamento de Mecânicos
+                from datetime import datetime
+                for item in self.items:
+                    if item['tipo'] == 'servico' and item.get('technician_id'):
+                        tech_id = item['technician_id']
+                        subtotal = (item['quantidade'] * item['preco_unitario']) - item.get('desconto_item', 0.0)
+                        if subtotal > 0:
+                            # Busca a taxa de comissão do mecânico
+                            cur = conn.cursor()
+                            cur.execute("SELECT commission_rate, username FROM users WHERE id = ?", (tech_id,))
+                            user_data = cur.fetchone()
+                            if user_data:
+                                commission_rate = item.get('commission_rate') if item.get('commission_rate') is not None else (user_data['commission_rate'] or 0.4)
+                                commission_amount = subtotal * commission_rate
+                                # Lança no contas a pagar
+                                cur.execute("""
+                                    INSERT INTO accounts_payable (purchase_id, supplier_id, installment_number, amount, due_date, status)
+                                    VALUES (?, ?, ?, ?, ?, 'pending')
+                                """, (
+                                    None, # NULL para purchase
+                                    None,
+                                    f"COMISSAO-OS-{self.os_id}-{tech_id}",
+                                    commission_amount,
+                                    datetime.now().strftime('%Y-%m-%d') # Vence hoje (ou próxima sexta, etc)
+                                ))
+
                 vehicle = vehicle_service.get_vehicle_by_id(self.vehicle_id, conn=conn)
                 
             self.cb_status.set("Faturada")
@@ -485,12 +535,12 @@ class OSModal(ctk.CTkToplevel):
 
             from erp_frontend.os_post_action_modal import OSPostActionModal
             OSPostActionModal(self.winfo_toplevel(), os_data_final, self.items)
-            self.destroy()
+            self._close()
             
         except ValueError as ve:
-            messagebox.showwarning("Aviso de Stock", str(ve))
+            ui_effects.show_toast(self, str(ve), "warning")
         except Exception as e:
-            messagebox.showerror("Erro Crítico", f"Falha ao faturar a OS. Nenhuma alteração foi guardada.\n\nDetalhes: {e}")
+            ui_effects.show_toast(self, f"Falha ao faturar. Detalhes: {e}", "error")
 
 class OSView(ctk.CTkFrame):
     def __init__(self, master, app_window, **kwargs):

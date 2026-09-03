@@ -32,7 +32,24 @@ def parse_nfe_xml(xml_content: str) -> Dict[str, Any]:
     items = []
     for det in root.findall('.//{*}det'):
         prod = det.find('.//{*}prod')
+        imposto = det.find('.//{*}imposto')
         if prod is not None:
+            v_prod = float(prod.findtext('.//{*}vProd') or 0.0)
+            q_com = float(prod.findtext('.//{*}qCom') or 1.0)
+            v_frete = float(prod.findtext('.//{*}vFrete') or 0.0)
+            v_seguro = float(prod.findtext('.//{*}vSeg') or 0.0)
+            v_outros = float(prod.findtext('.//{*}vOutro') or 0.0)
+            v_desc = float(prod.findtext('.//{*}vDesc') or 0.0)
+
+            v_ipi = 0.0
+            v_st = 0.0
+            if imposto is not None:
+                v_ipi = float(imposto.findtext('.//{*}vIPI') or 0.0)
+                v_st = float(imposto.findtext('.//{*}vICMSST') or 0.0)
+
+            custo_total_item = (v_prod + v_frete + v_seguro + v_outros + v_ipi + v_st) - v_desc
+            custo_unitario_real = custo_total_item / q_com if q_com > 0 else 0.0
+
             items.append({
                 'cProd': prod.findtext('.//{*}cProd'),
                 'xProd': prod.findtext('.//{*}xProd'),
@@ -41,13 +58,27 @@ def parse_nfe_xml(xml_content: str) -> Dict[str, Any]:
                 'NCM': prod.findtext('.//{*}NCM'),
                 'CFOP': prod.findtext('.//{*}CFOP'),
                 'uCom': prod.findtext('.//{*}uCom'),
-                'qCom': float(prod.findtext('.//{*}qCom') or 0.0),
+                'qCom': q_com,
                 'vUnCom': float(prod.findtext('.//{*}vUnCom') or 0.0),
-                'vProd': float(prod.findtext('.//{*}vProd') or 0.0),
+                'vProd': v_prod,
+                'custo_real': custo_unitario_real,
             })
+
+    # Contas a Pagar (Duplicatas)
+    duplicatas = []
+    for dup in root.findall('.//{*}dup'):
+        numero = dup.findtext('.//{*}nDup')
+        vencimento = dup.findtext('.//{*}dVenc')
+        valor = float(dup.findtext('.//{*}vDup') or 0.0)
+        duplicatas.append({
+            'numero': numero,
+            'vencimento': vencimento,
+            'valor': valor
+        })
 
     return {
         'header': {'chave_acesso': chave, 'numero': numero, 'serie': serie, 'data_emissao': data_emissao, 'valor_total': valor_total, 'natureza_operacao': natureza, 'tipo': tipo},
         'supplier': supplier,
-        'items': items
+        'items': items,
+        'duplicatas': duplicatas
     }

@@ -28,7 +28,7 @@ class InputBarScanner(ctk.CTkFrame):
     def _validate_input(self, new_value):
         """Permite apenas dígitos e o caractere '*' no campo."""
         # Permite que o campo fique vazio (ao apagar)
-        return all(char.isdigit() or char == '*' for char in new_value)
+        return all(char.isalnum() or char in ('*', '-') for char in new_value)
 
     def _focus_entry(self):
         if self.keep_focus_active and self.winfo_exists():

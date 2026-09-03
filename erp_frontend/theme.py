@@ -43,7 +43,20 @@ BADGE_PENDING_BG = "#333333"
 BADGE_PENDING_FG = "#a0a0a0"
 
 # --- Tipografia ------------------------------------------------------------
-FONT_FAMILY = "Roboto"
+import os
+import ctypes
+
+try:
+    font_path_reg = os.path.abspath(os.path.join(os.path.dirname(__file__), 'assets', 'fonts', 'Poppins-Regular.ttf'))
+    font_path_bold = os.path.abspath(os.path.join(os.path.dirname(__file__), 'assets', 'fonts', 'Poppins-SemiBold.ttf'))
+    # FR_PRIVATE = 0x10 -> font available only to this process
+    ctypes.windll.gdi32.AddFontResourceExW(font_path_reg, 0x10, 0)
+    ctypes.windll.gdi32.AddFontResourceExW(font_path_bold, 0x10, 0)
+    FONT_FAMILY = "Poppins"
+except Exception as e:
+    print("Warning: Could not load custom fonts.", e)
+    FONT_FAMILY = "Segoe UI"
+
 FONT_MONO = "Consolas"
 
 def font_title(size=28):
@@ -145,3 +158,9 @@ def badge_colors(kind: str):
         "info": (BADGE_INFO_BG, BADGE_INFO_FG),
         "pending": (BADGE_PENDING_BG, BADGE_PENDING_FG),
     }.get(kind, (BADGE_PENDING_BG, BADGE_PENDING_FG))
+
+# --- Tamanhos Padrão de Janelas (Modais) ---
+MODAL_SIZE_SM = (500, 450)
+MODAL_SIZE_MD = (750, 600)
+MODAL_SIZE_LG = (1000, 700)
+MODAL_SIZE_XL = (1500, 850)
