@@ -159,8 +159,29 @@ def badge_colors(kind: str):
         "pending": (BADGE_PENDING_BG, BADGE_PENDING_FG),
     }.get(kind, (BADGE_PENDING_BG, BADGE_PENDING_FG))
 
+# Cores Semânticas Adicionais (para consistência global)
+SERVICE_PURPLE = "#a855f7"
+ATTENTION_ORANGE = "#f39c12"
+
 # --- Tamanhos Padrão de Janelas (Modais) ---
 MODAL_SIZE_SM = (500, 450)
 MODAL_SIZE_MD = (750, 600)
 MODAL_SIZE_LG = (1000, 700)
-MODAL_SIZE_XL = (1500, 850)
+MODAL_SIZE_XL = (1500, 850) # Deprecated, use get_responsive_modal_size
+
+def get_responsive_modal_size(window, size_type="XL"):
+    """
+    Retorna (width, height) baseando-se na resolução atual da tela,
+    evitando que modais XL sejam cortados em monitores 1366x768.
+    """
+    screen_w = window.winfo_screenwidth()
+    screen_h = window.winfo_screenheight()
+    
+    margin_w = min(100, int(screen_w * 0.1))
+    margin_h = min(100, int(screen_h * 0.15))
+    
+    if size_type == "SM": return (500, 450)
+    elif size_type == "MD": return (min(750, screen_w - margin_w), min(600, screen_h - margin_h))
+    elif size_type == "LG": return (min(1000, screen_w - margin_w), min(700, screen_h - margin_h))
+    elif size_type == "XL": return (min(1500, screen_w - margin_w), min(850, screen_h - margin_h))
+    return (750, 600)

@@ -32,7 +32,7 @@ class OSModal(ctk.CTkToplevel):
         self.after(10, self._show_window)
         
     def _show_window(self):
-        ui_effects.center_window(self, *theme.MODAL_SIZE_XL)
+        ui_effects.center_window(self, *theme.get_responsive_modal_size(self, "XL"))
         ui_effects.fade_in(self)
 
     def _close(self):
@@ -615,6 +615,10 @@ class OSView(ctk.CTkFrame):
         self.table.bind("<Button-3>", self._show_context_menu)
         self._create_context_menu()
 
+        footer = ctk.CTkFrame(self, height=30, fg_color=theme.CARD)
+        footer.pack(side="bottom", fill="x", padx=20, pady=(0, 10))
+        ctk.CTkLabel(footer, text="[F2] Editar | [F5] Atualizar | [Del] Excluir", text_color=theme.TEXT_MUTED).pack(pady=5)
+
     def load_data(self):
         search_term = self.search_entry.get().strip()
         for item in self.table.get_children():
@@ -636,7 +640,14 @@ class OSView(ctk.CTkFrame):
         sql += " ORDER BY id DESC LIMIT 100"
 
         cur.execute(sql, params)
-        for row in cur.fetchall():
+        rows = cur.fetchall()
+        
+        if not rows:
+            self.table.insert("", "end", values=("Nenhum registro encontrado.", "", "", "", "", "", ""))
+            conn.close()
+            return
+            
+        for row in rows:
             self.table.insert("", "end", iid=str(row['id']), values=(
                 f"{row['id']:05d}",
                 row['plate'] or "--",

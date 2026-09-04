@@ -55,6 +55,10 @@ class CustomersView(ctk.CTkFrame):
         self.table.bind("<Button-3>", self._show_context_menu)
         self._create_context_menu()
 
+        footer = ctk.CTkFrame(self, height=30, fg_color=theme.CARD)
+        footer.pack(side="bottom", fill="x", padx=20, pady=(0, 10))
+        ctk.CTkLabel(footer, text="[F2] Editar | [F5] Atualizar | [Del] Excluir", text_color=theme.TEXT_MUTED).pack(pady=5)
+
     def bind_shortcuts(self):
         self.app_window.bind("<F2>", lambda e: self.edit_selected())
         self.app_window.bind("<F5>", lambda e: self.load_data())
@@ -94,6 +98,10 @@ class CustomersView(ctk.CTkFrame):
             self.table.delete(item)
 
         customers = customer_service.search_customers(search_term)
+        if not customers:
+            self.table.insert("", "end", values=("Nenhum registro encontrado.", "", "", "", ""))
+            return
+            
         for customer in customers:
             self.table.insert("", "end", iid=str(customer.id), values=(
                 customer.nome_razao_social,

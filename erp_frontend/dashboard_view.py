@@ -33,9 +33,9 @@ class DashboardView(ctk.CTkFrame):
         self.cards_frame.pack(fill="x", padx=32, pady=(0, 20))
         self.cards_frame.grid_columnconfigure((0, 1, 2), weight=1)
 
-        self.metric_sales = self._create_card(self.cards_frame, 0, "Faturamento Mensal", "R$ 0,00", theme.SUCCESS, "💰", subtitle_text="Vendas e O.S. no mês")
-        self.metric_active_os = self._create_card(self.cards_frame, 1, "O.S. em Andamento", "0", theme.INFO, "🛠️", subtitle_text="Veículos na oficina")
-        self.metric_low_stock = self._create_card(self.cards_frame, 2, "Estoque Crítico", "0 itens", theme.DANGER, "⚠️", subtitle_text="Abaixo do estoque mínimo")
+        self.metric_sales, self.sub_sales = self._create_card(self.cards_frame, 0, "Faturamento Mensal", "R$ 0,00", theme.SUCCESS, "💰", subtitle_text="Vendas e O.S. no mês")
+        self.metric_active_os, self.sub_active_os = self._create_card(self.cards_frame, 1, "O.S. em Andamento", "0", theme.INFO, "🛠️", subtitle_text="Veículos na oficina")
+        self.metric_low_stock, self.sub_low_stock = self._create_card(self.cards_frame, 2, "Estoque Crítico", "0 itens", theme.DANGER, "⚠️", subtitle_text="Abaixo do estoque mínimo")
 
         # CHARTS FRAME
         self.charts_frame = ctk.CTkFrame(self, fg_color="transparent")
@@ -93,8 +93,9 @@ class DashboardView(ctk.CTkFrame):
         value.pack(anchor="w", pady=(4, 0))
         icon_lbl = ctk.CTkLabel(top, text=icon, font=(theme.FONT_FAMILY, 26), fg_color=theme.CARD_ALT, text_color=accent_color, corner_radius=theme.RADIUS, width=48, height=48)
         icon_lbl.pack(side="right")
-        ctk.CTkLabel(card, text=subtitle_text, font=(theme.FONT_FAMILY, 11, "bold"), text_color=theme.TEXT_MUTED).pack(anchor="w", padx=20, pady=(0, 18))
-        return value
+        sub = ctk.CTkLabel(card, text=subtitle_text, font=(theme.FONT_FAMILY, 12, "bold"), text_color=theme.TEXT_MUTED)
+        sub.pack(anchor="w", padx=20, pady=(0, 18))
+        return value, sub
 
     def refresh(self):
         conn = get_connection()
@@ -104,6 +105,18 @@ class DashboardView(ctk.CTkFrame):
             # Metrics
             cur.execute("SELECT COALESCE(SUM(total), 0) AS total_sales FROM sales WHERE strftime('%Y-%m', data) = strftime('%Y-%m', 'now')")
             total_sales = cur.fetchone()["total_sales"] or 0
+            
+            cur.execute("SELECT COALESCE(SUM(total), 0) AS last_sales FROM sales WHERE strftime('%Y-%m', data) = strftime('%Y-%m', 'now', '-1 month')")
+            last_sales = cur.fetchone()["last_sales"] or 0
+            
+            if last_sales > 0:
+                var = ((total_sales - last_sales) / last_sales) * 100
+                icon = "⬆️" if var >= 0 else "⬇️"
+                color = theme.SUCCESS if var >= 0 else theme.DANGER
+                self.sub_sales.configure(text=f"{icon} {abs(var):.1f}% vs mês anterior", text_color=color)
+            else:
+                self.sub_sales.configure(text="Sem dados no mês anterior")
+                
             cur.execute("SELECT COUNT(*) AS active_os FROM service_orders WHERE status = 'Aberta' OR status = 'Em Andamento'")
             active_os = cur.fetchone()["active_os"] or 0
             cur.execute("SELECT COUNT(*) AS low_stock FROM products WHERE estoque_atual <= estoque_minimo AND estoque_minimo > 0")

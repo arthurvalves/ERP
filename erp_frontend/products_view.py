@@ -27,7 +27,7 @@ class ProductModal(ctk.CTkToplevel):
         self.after(10, self._show_window)
         
     def _show_window(self):
-        ui_effects.center_window(self, *theme.MODAL_SIZE_XL)
+        ui_effects.center_window(self, *theme.get_responsive_modal_size(self, "XL"))
         ui_effects.fade_in(self)
 
     def _close(self):
@@ -229,9 +229,13 @@ class ProductModal(ctk.CTkToplevel):
             self.ent_cfop.insert(0, row['cfop_padrao'] or "")
             self.ent_min_stock.insert(0, f"{row['estoque_minimo'] or 0.0:.2f}")
             self.ent_max_stock.insert(0, f"{row['estoque_maximo'] or 0.0:.2f}")
-            self.ent_garantia.insert(0, str(row.get('dias_garantia', 0) or 0))
-            self.ent_medida_pneu.insert(0, row.get('medida_pneu', ''))
-            self.ent_dot.insert(0, row.get('dot', ''))
+            self.ent_garantia.insert(0, str(row['dias_garantia'] if 'dias_garantia' in row.keys() and row['dias_garantia'] is not None else 0))
+            
+            medida = row['medida_pneu'] if 'medida_pneu' in row.keys() and row['medida_pneu'] is not None else ''
+            self.ent_medida_pneu.insert(0, str(medida))
+            
+            dot = row['dot'] if 'dot' in row.keys() and row['dot'] is not None else ''
+            self.ent_dot.insert(0, str(dot))
             self.ent_atacado.insert(0, f"{row['preco_atacado'] or 0.0:.2f}")
             self.cb_tipo.set("Serviço" if row['is_servico'] else "Produto")
 
@@ -453,6 +457,10 @@ class ProductsView(ctk.CTkFrame):
         self.table.bind("<Button-3>", self._show_context_menu)
         self._create_context_menu()
 
+        footer = ctk.CTkFrame(self, height=30, fg_color=theme.CARD)
+        footer.pack(side="bottom", fill="x", padx=20, pady=(0, 10))
+        ctk.CTkLabel(footer, text="[F2] Editar | [F5] Atualizar | [Del] Excluir", text_color=theme.TEXT_MUTED).pack(pady=5)
+
     def load_data(self, event=None):
         query = self.search_entry.get().strip()
         for item in self.table.get_children():
@@ -486,30 +494,33 @@ class ProductsView(ctk.CTkFrame):
         cur.execute("SELECT SUM(estoque_atual * custo) FROM products WHERE estoque_atual > 0")
         total_val = cur.fetchone()[0] or 0.0
         
-        for row in rows:
-            est = row['estoque_atual'] or 0.0
-            custo = row['custo'] or 0.0            
-            categoria = row['categoria_nome'] or "A CLASSIFICAR"
-            
-            if est <= 0:
-                status, tag = "SEM ESTOQUE", "empty"
-            elif est <= 5:
-                status, tag = "BAIXO", "low"
-            else:
-                status, tag = "OK", "ok"
-            
-            tags = (tag, "sem_categoria" if not row['categoria_nome'] else "")
-            
-            self.table.insert("", "end", iid=str(row['id']), values=(
-                row['nome'],
-                categoria,
-                row['sku'] or "--",
-                row['codigo_barras'] or "--",
-                f"{est:.3f}".rstrip('0').rstrip('.'),
-                f"R$ {custo:.2f}",
-                f"R$ {row['preco_venda'] or 0.0:.2f}",
-                status
-            ), tags=tags)
+        if not rows:
+            self.table.insert("", "end", values=("Nenhum registro encontrado.", "", "", "", "", "", "", ""))
+        else:
+            for row in rows:
+                est = row['estoque_atual'] or 0.0
+                custo = row['custo'] or 0.0            
+                categoria = row['categoria_nome'] or "A CLASSIFICAR"
+                
+                if est <= 0:
+                    status, tag = "SEM ESTOQUE", "empty"
+                elif est <= 5:
+                    status, tag = "BAIXO", "low"
+                else:
+                    status, tag = "OK", "ok"
+                
+                tags = (tag, "sem_categoria" if not row['categoria_nome'] else "")
+                
+                self.table.insert("", "end", iid=str(row['id']), values=(
+                    row['nome'],
+                    categoria,
+                    row['sku'] or "--",
+                    row['codigo_barras'] or "--",
+                    f"{est:.3f}".rstrip('0').rstrip('.'),
+                    f"R$ {custo:.2f}",
+                    f"R$ {row['preco_venda'] or 0.0:.2f}",
+                    status
+                ), tags=tags)
 
         conn.close()
         

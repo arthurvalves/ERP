@@ -42,12 +42,20 @@ class QuotesView(ctk.CTkFrame):
         self.table.pack(fill="both", expand=True, padx=20, pady=10)
         self.table.bind("<Double-1>", lambda e: self.edit_selected())
 
+        footer = ctk.CTkFrame(self, height=30, fg_color=theme.CARD)
+        footer.pack(side="bottom", fill="x", padx=20, pady=(0, 10))
+        ctk.CTkLabel(footer, text="[F2] Editar | [F5] Atualizar | [Del] Excluir", text_color=theme.TEXT_MUTED).pack(pady=5)
+
     def load_data(self):
         search_term = self.search_entry.get().strip()
         for item in self.table.get_children():
             self.table.delete(item)
 
         quotes = quote_service.get_all_quotes(search_term)
+        if not quotes:
+            self.table.insert("", "end", values=("Nenhum registro encontrado.", "", "", "", "", "", ""))
+            return
+            
         for row in quotes:
             self.table.insert("", "end", iid=str(row['id']), values=(
                 f"{row['id']:05d}",

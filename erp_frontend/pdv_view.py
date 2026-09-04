@@ -127,7 +127,7 @@ class PaymentModal(ctk.CTkToplevel):
         self.after(10, self._show_window)
         
     def _show_window(self):
-        ui_effects.center_window(self, *theme.MODAL_SIZE_XL)
+        ui_effects.center_window(self, *theme.get_responsive_modal_size(self, "XL"))
         ui_effects.fade_in(self)
 
     def close(self):
@@ -455,18 +455,18 @@ class PDVView(ctk.CTkFrame):
         self.table.tag_configure("last_added", background=theme.PRIMARY, foreground=theme.PRIMARY_FOREGROUND)
         self.table.pack(fill="both", expand=True)
 
+        style = ttk.Style()
+        style.configure("PDV.Treeview", font=(theme.FONT_FAMILY, 16), rowheight=45)
+        style.configure("PDV.Treeview.Heading", font=(theme.FONT_FAMILY, 14, "bold"))
+
         right_panel = ctk.CTkFrame(self, width=350, **theme.card_frame_kwargs())
         right_panel.pack(side="right", fill="y", padx=(0, 10), pady=10)
         right_panel.pack_propagate(False)
 
-        self.total_lbl = ctk.CTkLabel(right_panel, text="TOTAL: R$ 0.00", font=theme.font_title(36), text_color=theme.PRIMARY)
-        self.total_lbl.pack(expand=True)
-
-        # Adiciona os botões de ação que estavam faltando
         actions_frame = ctk.CTkFrame(right_panel, fg_color="transparent")
-        actions_frame.pack(side="bottom", fill="x", padx=10, pady=10)
+        actions_frame.pack(side="top", fill="x", padx=10, pady=20)
 
-        btn_finalize = ctk.CTkButton(actions_frame, text="[F2] FINALIZAR VENDA", command=self.finalize_sale, height=50, **theme.btn_success(font=theme.font_bold(16)))
+        btn_finalize = ctk.CTkButton(actions_frame, text="[F2] FINALIZAR VENDA", command=self.finalize_sale, height=60, **theme.btn_success(font=theme.font_bold(18)))
         btn_finalize.pack(fill="x", pady=5)
 
         btn_discount = ctk.CTkButton(actions_frame, text="[F3] DESCONTO NO ITEM", command=self.apply_item_discount, height=50, **theme.btn_secondary(font=theme.font_bold(16)))
@@ -474,6 +474,12 @@ class PDVView(ctk.CTkFrame):
 
         btn_clear = ctk.CTkButton(actions_frame, text="[ESC] LIMPAR VENDA", command=self.clear_sale, height=50, **theme.btn_danger(font=theme.font_bold(16)))
         btn_clear.pack(fill="x", pady=5)
+
+        total_frame = ctk.CTkFrame(right_panel, fg_color="#111111", corner_radius=10)
+        total_frame.pack(side="bottom", fill="both", expand=True, padx=10, pady=10)
+
+        self.total_lbl = ctk.CTkLabel(total_frame, text="TOTAL:\nR$ 0.00", font=("Poppins", 48, "bold"), text_color="#00ff00", justify="center")
+        self.total_lbl.pack(expand=True)
 
     def bind_shortcuts(self):
         self.app_window.bind("<F2>", self.finalize_sale)
@@ -585,7 +591,13 @@ class PDVView(ctk.CTkFrame):
                 self.table.selection_set(children[-1])
                 self.table.see(children[-1])
 
-        self.total_lbl.configure(text=f"TOTAL: R$ {total:.2f}")
+        current_text = self.total_lbl.cget("text")
+        new_text = f"TOTAL:\nR$ {total:.2f}"
+        if current_text != new_text:
+            self.total_lbl.configure(text=new_text, text_color="#ffffff")
+            self.after(300, lambda: self.total_lbl.configure(text_color="#00ff00"))
+        else:
+            self.total_lbl.configure(text=new_text)
 
         if highlight_idx is not None:
             self.after(1500, lambda: self.remove_highlight(str(highlight_idx)))
