@@ -23,10 +23,12 @@ class ReportsView(ctk.CTkFrame):
         self.tab_productivity = self.tab_view.add("Produtividade por Técnico")
         self.tab_suggestions = self.tab_view.add("Sugestão de Compras")
         self.tab_sales = self.tab_view.add("Vendas por Período")
+        self.tab_abc = self.tab_view.add("Curva ABC (Estoque/Vendas)")
 
         self.setup_productivity_tab()
         self.setup_suggestions_tab()
         self.setup_sales_tab()
+        self.setup_abc_tab()
 
     def setup_productivity_tab(self):
         tab = self.tab_productivity
@@ -53,11 +55,12 @@ class ReportsView(ctk.CTkFrame):
         btn_generate = ctk.CTkButton(date_frame, text="GERAR", command=self.load_productivity_report, **theme.btn_primary())
         btn_generate.pack(side="left", padx=10)
 
-        columns = ("TÉCNICO / MECÂNICO", "SERVIÇOS/ITENS REALIZADOS", "VALOR TOTAL GERADO")
+        columns = ("TÉCNICO / MECÂNICO", "ITENS REALIZADOS", "VALOR TOTAL GERADO", "COMISSÃO (A PAGAR)")
         self.productivity_table = TableComponent(tab, columns)
-        self.productivity_table.column("TÉCNICO / MECÂNICO", width=300, anchor="w")
-        self.productivity_table.column("SERVIÇOS/ITENS REALIZADOS", width=250, anchor="c")
-        self.productivity_table.column("VALOR TOTAL GERADO", width=250, anchor="e")
+        self.productivity_table.column("TÉCNICO / MECÂNICO", width=250, anchor="w")
+        self.productivity_table.column("ITENS REALIZADOS", width=150, anchor="c")
+        self.productivity_table.column("VALOR TOTAL GERADO", width=200, anchor="e")
+        self.productivity_table.column("COMISSÃO (A PAGAR)", width=200, anchor="e")
         self.productivity_table.pack(fill="both", expand=True, padx=10, pady=10)
 
     def setup_suggestions_tab(self):
@@ -135,16 +138,19 @@ class ReportsView(ctk.CTkFrame):
         report_data = reports_service.get_technician_productivity(start_date, end_date)
 
         total_geral = 0.0
+        total_comissao = 0.0
         for row in report_data:
             total_geral += row['total_value']
+            total_comissao += row.get('commission_value', 0.0)
             self.productivity_table.insert("", "end", values=(
                 row['technician_name'].upper(),
                 row['total_items'],
-                f"R$ {row['total_value']:.2f}"
+                f"R$ {row['total_value']:.2f}",
+                f"R$ {row.get('commission_value', 0.0):.2f}"
             ))
 
-        self.productivity_table.insert("", "end", values=("---", "---", "---"))
-        self.productivity_table.insert("", "end", values=("TOTAL GERAL", "", f"R$ {total_geral:.2f}"), tags=("total",))
+        self.productivity_table.insert("", "end", values=("---", "---", "---", "---"))
+        self.productivity_table.insert("", "end", values=("TOTAL GERAL", "", f"R$ {total_geral:.2f}", f"R$ {total_comissao:.2f}"), tags=("total",))
         self.productivity_table.tag_configure("total", font=theme.font_bold(14), foreground=theme.PRIMARY)
 
     def load_suggestions_report(self):
@@ -257,3 +263,88 @@ class ReportsView(ctk.CTkFrame):
             os.startfile(filename)
         except Exception as e:
             messagebox.showerror("Erro", f"Nao foi possivel gerar o PDF.\n{e}")
+
+    def setup_abc_tab(self):
+        tab = self.tab_abc
+        top_frame = ctk.CTkFrame(tab, fg_color="transparent")
+        top_frame.pack(fill="x", padx=10, pady=10)
+
+        ctk.CTkLabel(top_frame, text="Curva ABC (Top Lucratividade)", font=theme.font_heading(20), text_color=theme.TEXT).pack(side="left")
+        
+        date_frame = ctk.CTkFrame(top_frame, fg_color="transparent")
+        date_frame.pack(side="right")
+
+        today = datetime.today()
+        start_of_month = today.replace(day=1)
+
+        ctk.CTkLabel(date_frame, text="De:", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(side="left", padx=(10, 5))
+        self.abc_start_date = ctk.CTkEntry(date_frame, width=100, font=theme.font_body(12), fg_color=theme.CARD, border_color=theme.SECONDARY)
+        self.abc_start_date.insert(0, start_of_month.strftime('%d/%m/%Y'))
+        self.abc_start_date.pack(side="left")
+
+        ctk.CTkLabel(date_frame, text="Até:", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(side="left", padx=(10, 5))
+        self.abc_end_date = ctk.CTkEntry(date_frame, width=100, font=theme.font_body(12), fg_color=theme.CARD, border_color=theme.SECONDARY)
+        self.abc_end_date.insert(0, today.strftime('%d/%m/%Y'))
+        self.abc_end_date.pack(side="left")
+
+        btn_generate = ctk.CTkButton(date_frame, text="GERAR CURVA ABC", command=self.load_abc_report, **theme.btn_primary())
+        btn_generate.pack(side="left", padx=10)
+
+        columns = ("RANK", "PRODUTO / SERVIÇO", "SKU", "QTD VENDIDA", "VALOR TOTAL", "CLASSIFICAÇÃO")
+        self.abc_table = TableComponent(tab, columns)
+        self.abc_table.column("RANK", width=80, anchor="c")
+        self.abc_table.column("PRODUTO / SERVIÇO", width=300, anchor="w")
+        self.abc_table.column("SKU", width=150, anchor="c")
+        self.abc_table.column("QTD VENDIDA", width=120, anchor="c")
+        self.abc_table.column("VALOR TOTAL", width=150, anchor="e")
+        self.abc_table.column("CLASSIFICAÇÃO", width=150, anchor="c")
+        self.abc_table.pack(fill="both", expand=True, padx=10, pady=10)
+        
+        self.abc_table.tag_configure("curva_a", font=theme.font_bold(12), foreground=theme.SUCCESS)
+        self.abc_table.tag_configure("curva_b", font=theme.font_bold(12), foreground=theme.WARNING)
+        self.abc_table.tag_configure("curva_c", font=theme.font_bold(12), foreground=theme.TEXT_MUTED)
+
+    def load_abc_report(self):
+        try:
+            start_date_str = self.abc_start_date.get()
+            end_date_str = self.abc_end_date.get()
+            start_date = datetime.strptime(start_date_str, '%d/%m/%Y')
+            end_date = datetime.strptime(end_date_str, '%d/%m/%Y')
+        except ValueError:
+            messagebox.showerror("Erro de Formato", "Por favor, insira as datas no formato DD/MM/AAAA.")
+            return
+
+        for item in self.abc_table.get_children():
+            self.abc_table.delete(item)
+
+        report_data = reports_service.get_abc_curve(start_date, end_date)
+        if not report_data: return
+
+        # Calculation of ABC logic
+        total_global = sum(row['total_value'] for row in report_data)
+        if total_global == 0: return
+        
+        accumulated = 0.0
+        for idx, row in enumerate(report_data):
+            val = row['total_value']
+            accumulated += val
+            perc = (accumulated / total_global) * 100
+            
+            if perc <= 70:
+                classe = "CURVA A (70%)"
+                tag = "curva_a"
+            elif perc <= 90:
+                classe = "CURVA B (20%)"
+                tag = "curva_b"
+            else:
+                classe = "CURVA C (10%)"
+                tag = "curva_c"
+                
+            self.abc_table.insert("", "end", values=(
+                f"#{idx+1}",
+                row['product_name'].upper(),
+                row['sku'] or "--",
+                f"{row['total_qty']:.2f}",
+                f"R$ {val:.2f}",
+                classe
+            ), tags=(tag,))

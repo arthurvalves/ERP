@@ -23,13 +23,14 @@ class MaintenanceAlertsView(ctk.CTkFrame):
         btn_refresh = ctk.CTkButton(top_frame, text="[ ATUALIZAR ]", command=self.load_data, **theme.btn_secondary())
         btn_refresh.pack(side="right", padx=5)
 
-        columns = ("PLACA", "VEÍCULO", "CLIENTE", "KM ATUAL", "KM ÚLTIMA REVISÃO", "STATUS")
+        columns = ("PLACA", "VEÍCULO", "CLIENTE", "TIPO DE REVISÃO", "KM ATUAL", "KM ÚLTIMA", "STATUS")
         self.table = TableComponent(self, columns)
         self.table.column("PLACA", width=100)
         self.table.column("VEÍCULO", width=200, anchor="w")
-        self.table.column("CLIENTE", width=300, anchor="w")
-        self.table.column("KM ATUAL", width=120)
-        self.table.column("KM ÚLTIMA REVISÃO", width=150)
+        self.table.column("CLIENTE", width=250, anchor="w")
+        self.table.column("TIPO DE REVISÃO", width=180)
+        self.table.column("KM ATUAL", width=100)
+        self.table.column("KM ÚLTIMA", width=100)
         self.table.column("STATUS", width=150)
         self.table.pack(fill="both", expand=True, padx=20, pady=10)
         self.table.tag_configure("due", foreground=theme.DANGER, font=(theme.FONT_FAMILY, 12, "bold"))
@@ -39,16 +40,17 @@ class MaintenanceAlertsView(ctk.CTkFrame):
             self.table.delete(item)
 
         alerts = maintenance_service.get_maintenance_alerts()
-        for row in alerts:
+        for i, row in enumerate(alerts):
             km_diff = (row['current_km'] or 0) - (row['km_at_last_change'] or 0)
-            self.table.insert("", "end", iid=str(row['vehicle_id']), values=(
+            self.table.insert("", "end", iid=f"{row['vehicle_id']}_{i}", values=(
                 row['plate'],
                 row['model'] or "--",
                 row['customer_name'],
+                row['alert_type'],
                 row['current_km'] or "N/A",
-                row['km_at_last_change'] or "NUNCA FEZ",
-                f"VENCIDO HÁ {km_diff} KM"
-            ), tags=("due",))
+                row['km_at_last_change'] or "NUNCA",
+                f"PASSOU DE {km_diff - row['interval_km']} KM" if km_diff > row['interval_km'] else f"VENCE EM {row['interval_km'] - km_diff} KM"
+            ), tags=("due",) if km_diff >= row['interval_km'] else ())
 
     def notify_customer(self):
         selected = self.table.selection()
@@ -56,9 +58,12 @@ class MaintenanceAlertsView(ctk.CTkFrame):
             messagebox.showwarning("Aviso", "Selecione um veículo para notificar o cliente.")
             return
 
-        vehicle_id = int(selected[0])
+        iid = selected[0]
+        vehicle_id = int(iid.split('_')[0])
+        alert_idx = int(iid.split('_')[1])
+        
         alerts = maintenance_service.get_maintenance_alerts()
-        alert_data = next((a for a in alerts if a['vehicle_id'] == vehicle_id), None)
+        alert_data = alerts[alert_idx]
 
         if not alert_data or not alert_data['customer_phone']:
             messagebox.showerror("Erro", "Cliente não possui um número de telefone cadastrado.")
@@ -70,7 +75,8 @@ class MaintenanceAlertsView(ctk.CTkFrame):
                     telefone=alert_data['customer_phone'],
                     customer_name=alert_data['customer_name'],
                     vehicle_plate=alert_data['plate'],
-                    vehicle_model=alert_data['model']
+                    vehicle_model=alert_data['model'],
+                    alert_type=alert_data['alert_type']
                 )
             except Exception as e:
                 messagebox.showerror("Erro", f"Falha ao tentar abrir o WhatsApp.\n\nDetalhes: {e}")

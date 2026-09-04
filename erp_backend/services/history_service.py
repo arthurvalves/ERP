@@ -1,15 +1,10 @@
-from ..utils.db import fetchall, fetchone
+from erp_backend.utils.db import fetchall, fetchone
 
 def get_vehicle_history_by_plate(plate: str):
-    """
-    Busca o histórico completo de um veículo pela placa.
-    Retorna os dados do veículo e uma lista de suas ordens de serviço com itens.
-    """
     plate = plate.strip().upper()
     if not plate:
         return None, []
 
-    # 1. Busca o veículo e o cliente associado
     vehicle_data = fetchone("""
         SELECT v.*, c.nome_razao_social, c.telefone
         FROM vehicles v
@@ -20,7 +15,6 @@ def get_vehicle_history_by_plate(plate: str):
     if not vehicle_data:
         return None, []
 
-    # 2. Busca todas as Ordens de Serviço para este veículo
     service_orders = fetchall("""
         SELECT * FROM service_orders
         WHERE vehicle_id = ?
@@ -30,7 +24,6 @@ def get_vehicle_history_by_plate(plate: str):
     if not service_orders:
         return dict(vehicle_data), []
 
-    # 3. Para cada OS, busca seus itens e os técnicos responsáveis
     history = []
     for so in service_orders:
         so_dict = dict(so)
@@ -45,3 +38,16 @@ def get_vehicle_history_by_plate(plate: str):
         history.append(so_dict)
 
     return dict(vehicle_data), history
+
+def get_active_warranties_for_vehicle(vehicle_id: int):
+    query = """
+        SELECT p.nome, so.data_abertura as data_fechamento, p.dias_garantia, 
+               date(so.data_abertura, '+' || p.dias_garantia || ' days') as validade
+        FROM service_order_items soi
+        JOIN service_orders so ON soi.service_order_id = so.id
+        JOIN products p ON soi.product_id = p.id
+        WHERE so.vehicle_id = ? AND so.status = 'Faturada'
+          AND p.dias_garantia > 0
+          AND date(so.data_abertura, '+' || p.dias_garantia || ' days') >= date('now')
+    """
+    return fetchall(query, (vehicle_id,))

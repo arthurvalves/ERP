@@ -15,6 +15,9 @@ def run_autocenter_migrations():
         ("estoque_minimo", "REAL DEFAULT 0.0"),
         ("estoque_maximo", "REAL DEFAULT 0.0"),
         ("is_servico", "INTEGER DEFAULT 0"),
+        ("dias_garantia", "INTEGER DEFAULT 0"),
+        ("medida_pneu", "TEXT DEFAULT ''"),
+        ("dot", "TEXT DEFAULT ''"),
     ]
     
     for col, tipo in colunas_produtos:
@@ -271,5 +274,39 @@ def run_autocenter_migrations():
             
     seed_default_categories(conn)
         
+    cur.execute('''
+        CREATE TABLE IF NOT EXISTS vehicle_checklists (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            service_order_id INTEGER REFERENCES service_orders(id),
+            combustivel TEXT DEFAULT '1/2',
+            estepe INTEGER DEFAULT 0,
+            macaco INTEGER DEFAULT 0,
+            chave_roda INTEGER DEFAULT 0,
+            triangulo INTEGER DEFAULT 0,
+            radio INTEGER DEFAULT 0,
+            avarias TEXT DEFAULT '',
+            data_registro DATETIME DEFAULT CURRENT_TIMESTAMP
+        );
+    ''')
+
+    try:
+        cur.execute("ALTER TABLE services ADD COLUMN dias_garantia INTEGER DEFAULT 0;")
+    except sqlite3.OperationalError:
+        pass
+        
+    try:
+        cur.execute("ALTER TABLE service_orders ADD COLUMN codigo_falha_obd2 TEXT DEFAULT '';")
+    except sqlite3.OperationalError:
+        pass
+        
+    cur.execute('''
+        CREATE TABLE IF NOT EXISTS whatsapp_notifications (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            reference_type TEXT,
+            reference_id INTEGER,
+            sent_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        );
+    ''')
+
     conn.commit()
     conn.close()

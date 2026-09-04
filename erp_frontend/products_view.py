@@ -132,10 +132,31 @@ class ProductModal(ctk.CTkToplevel):
         self.ent_min_stock.pack(fill="x")
 
         f_max_stock = ctk.CTkFrame(row3, fg_color="transparent")
-        f_max_stock.pack(side="left", fill="x", expand=True, padx=(5, 0))
+        f_max_stock.pack(side="left", fill="x", expand=True, padx=(5, 5))
         ctk.CTkLabel(f_max_stock, text="Estoque Máximo:", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(anchor="w")
         self.ent_max_stock = ctk.CTkEntry(f_max_stock, font=theme.font_body(14), fg_color=theme.INPUT_BG, border_color=theme.SECONDARY, height=40)
         self.ent_max_stock.pack(fill="x")
+
+        f_garantia = ctk.CTkFrame(row3, fg_color="transparent")
+        f_garantia.pack(side="left", fill="x", expand=True, padx=(5, 0))
+        ctk.CTkLabel(f_garantia, text="Garantia (Dias):", font=theme.font_body(12), text_color=theme.WARNING).pack(anchor="w")
+        self.ent_garantia = ctk.CTkEntry(f_garantia, font=theme.font_body(14), fg_color=theme.INPUT_BG, border_color=theme.SECONDARY, height=40)
+        self.ent_garantia.pack(fill="x")
+        
+        row4 = ctk.CTkFrame(self.frame, fg_color="transparent")
+        row4.pack(fill="x", pady=15)
+        
+        f_medida = ctk.CTkFrame(row4, fg_color="transparent")
+        f_medida.pack(side="left", fill="x", expand=True, padx=(0, 5))
+        ctk.CTkLabel(f_medida, text="Medida Pneu (Ex: 185/65 R15):", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(anchor="w")
+        self.ent_medida_pneu = ctk.CTkEntry(f_medida, font=theme.font_body(14), fg_color=theme.INPUT_BG, border_color=theme.SECONDARY, height=40)
+        self.ent_medida_pneu.pack(fill="x")
+        
+        f_dot = ctk.CTkFrame(row4, fg_color="transparent")
+        f_dot.pack(side="left", fill="x", expand=True, padx=(5, 0))
+        ctk.CTkLabel(f_dot, text="DOT Pneu:", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(anchor="w")
+        self.ent_dot = ctk.CTkEntry(f_dot, font=theme.font_body(14), fg_color=theme.INPUT_BG, border_color=theme.SECONDARY, height=40)
+        self.ent_dot.pack(fill="x")
 
         footer = ctk.CTkFrame(self.frame, fg_color="transparent")
         footer.pack(fill="x", side="bottom", pady=20)
@@ -171,6 +192,7 @@ class ProductModal(ctk.CTkToplevel):
             self.ent_atacado.insert(0, f"{self.initial_data.get('preco_atacado', 0.0):.2f}")
             self.ent_min_stock.insert(0, f"{self.initial_data.get('estoque_minimo', 0.0):.2f}")
             self.ent_max_stock.insert(0, f"{self.initial_data.get('estoque_maximo', 0.0):.2f}")
+            self.ent_garantia.insert(0, str(self.initial_data.get('dias_garantia', 0)))
             self.cb_tipo.set("Serviço" if self.initial_data.get('is_servico') else "Produto")
 
             custo = self.initial_data.get('custo', 0.0)
@@ -207,6 +229,9 @@ class ProductModal(ctk.CTkToplevel):
             self.ent_cfop.insert(0, row['cfop_padrao'] or "")
             self.ent_min_stock.insert(0, f"{row['estoque_minimo'] or 0.0:.2f}")
             self.ent_max_stock.insert(0, f"{row['estoque_maximo'] or 0.0:.2f}")
+            self.ent_garantia.insert(0, str(row.get('dias_garantia', 0) or 0))
+            self.ent_medida_pneu.insert(0, row.get('medida_pneu', ''))
+            self.ent_dot.insert(0, row.get('dot', ''))
             self.ent_atacado.insert(0, f"{row['preco_atacado'] or 0.0:.2f}")
             self.cb_tipo.set("Serviço" if row['is_servico'] else "Produto")
 
@@ -283,6 +308,7 @@ class ProductModal(ctk.CTkToplevel):
             atacado = float(self.ent_atacado.get().replace(",", "."))
             min_stock = float(self.ent_min_stock.get().replace(",", "."))
             max_stock = float(self.ent_max_stock.get().replace(",", "."))
+            dias_garantia = int(self.ent_garantia.get().strip() or 0)
         except ValueError:
             ui_effects.show_toast(self, "Valores numéricos inválidos.", "error")
             return
@@ -311,8 +337,8 @@ class ProductModal(ctk.CTkToplevel):
 
         try:
             if self.product_id:
-                cur.execute("UPDATE products SET nome=?, sku=?, codigo_barras=?, ncm=?, custo=?, preco_venda=?, cfop_padrao=?, preco_atacado=?, is_servico=?, estoque_minimo=?, estoque_maximo=?, categoria_id=? WHERE id=?",
-                            (nome, sku, ean, ncm, custo, preco, cfop, atacado, is_servico, min_stock, max_stock, categoria_id, self.product_id))
+                cur.execute("UPDATE products SET nome=?, sku=?, codigo_barras=?, ncm=?, custo=?, preco_venda=?, cfop_padrao=?, preco_atacado=?, is_servico=?, estoque_minimo=?, estoque_maximo=?, categoria_id=?, dias_garantia=?, medida_pneu=?, dot=? WHERE id=?",
+                            (nome, sku, ean, ncm, custo, preco, cfop, atacado, is_servico, min_stock, max_stock, categoria_id, dias_garantia, self.ent_medida_pneu.get().strip(), self.ent_dot.get().strip(), self.product_id))
             else:
                 try:
                     from erp_backend.core.normalizer import normalize
@@ -322,8 +348,8 @@ class ProductModal(ctk.CTkToplevel):
                 # Correção: Incluindo referencia e fornecedor_id no INSERT
                 referencia = self.initial_data.get('referencia')
                 fornecedor_id = self.initial_data.get('fornecedor_id')
-                cur.execute("INSERT INTO products (nome, nome_normalizado, sku, codigo_barras, ncm, referencia, fornecedor_id, custo, preco_venda, estoque_atual, cfop_padrao, preco_atacado, is_servico, estoque_minimo, estoque_maximo, categoria_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?)",
-                            (nome, nome_norm, sku, ean, ncm, referencia, fornecedor_id, custo, preco, cfop, atacado, is_servico, min_stock, max_stock, categoria_id))
+                cur.execute("INSERT INTO products (nome, nome_normalizado, sku, codigo_barras, ncm, referencia, fornecedor_id, custo, preco_venda, estoque_atual, cfop_padrao, preco_atacado, is_servico, estoque_minimo, estoque_maximo, categoria_id, dias_garantia, medida_pneu, dot) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                            (nome, nome_norm, sku, ean, ncm, referencia, fornecedor_id, custo, preco, cfop, atacado, is_servico, min_stock, max_stock, categoria_id, dias_garantia, self.ent_medida_pneu.get().strip(), self.ent_dot.get().strip()))
             conn.commit()
             if self.on_save:
                 self.on_save()

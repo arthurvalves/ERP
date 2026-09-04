@@ -38,13 +38,20 @@ class DashboardView(ctk.CTkFrame):
         self.metric_low_stock = self._create_card(self.cards_frame, 2, "Estoque Crítico", "0 itens", theme.DANGER, "⚠️", subtitle_text="Abaixo do estoque mínimo")
 
         # CHARTS FRAME
-        self.charts_frame = ctk.CTkFrame(self, **theme.card_frame_kwargs())
+        self.charts_frame = ctk.CTkFrame(self, fg_color="transparent")
         self.charts_frame.pack(fill="x", padx=32, pady=(0, 20))
-        ctk.CTkLabel(self.charts_frame, text="📊 FATURAMENTO DOS ÚLTIMOS 7 DIAS", font=theme.font_heading(14), text_color=theme.PRIMARY).pack(anchor="w", padx=20, pady=(20, 10))
+        
+        self.sales_chart_card = ctk.CTkFrame(self.charts_frame, **theme.card_frame_kwargs())
+        self.sales_chart_card.pack(side="left", fill="both", expand=True, padx=(0, 10))
+        ctk.CTkLabel(self.sales_chart_card, text="📊 FATURAMENTO (ÚLTIMOS 7 DIAS)", font=theme.font_heading(14), text_color=theme.PRIMARY).pack(anchor="w", padx=20, pady=(20, 10))
+        self.chart_container = ctk.CTkFrame(self.sales_chart_card, fg_color="transparent")
+        self.chart_container.pack(fill="both", expand=True, padx=10, pady=10)
 
-        # matplotlib canvas placeholder
-        self.chart_container = ctk.CTkFrame(self.charts_frame, fg_color="transparent")
-        self.chart_container.pack(fill="x", padx=10, pady=10)
+        self.cf_chart_card = ctk.CTkFrame(self.charts_frame, **theme.card_frame_kwargs())
+        self.cf_chart_card.pack(side="right", fill="both", expand=True, padx=(10, 0))
+        ctk.CTkLabel(self.cf_chart_card, text="📈 FLUXO DE CAIXA PROJETADO (30 DIAS)", font=theme.font_heading(14), text_color=theme.WARNING).pack(anchor="w", padx=20, pady=(20, 10))
+        self.cf_chart_container = ctk.CTkFrame(self.cf_chart_card, fg_color="transparent")
+        self.cf_chart_container.pack(fill="both", expand=True, padx=10, pady=10)
 
         # BOTTOM TABLES
         bottom = ctk.CTkFrame(self, fg_color="transparent")
@@ -118,6 +125,7 @@ class DashboardView(ctk.CTkFrame):
                 values.append(val)
             
             self._render_chart(days, values)
+            self._render_cf_chart()
 
             # Tables
             for row in self.tbl_os.get_children(): self.tbl_os.delete(row)
@@ -166,6 +174,51 @@ class DashboardView(ctk.CTkFrame):
                 ax.text(bar.get_x() + bar.get_width()/2, yval + (max(values)*0.02), f'R${yval:.0f}', ha='center', va='bottom', color=theme.TEXT, fontsize=9)
         
         canvas = FigureCanvasTkAgg(fig, master=self.chart_container)
+        canvas.draw()
+        canvas.get_tk_widget().pack(fill="x", expand=True)
+        plt.close(fig)
+
+    def _render_cf_chart(self):
+        for widget in self.cf_chart_container.winfo_children():
+            widget.destroy()
+
+        from erp_backend.services.reports_service import get_cash_flow_projection
+        data = get_cash_flow_projection()
+        
+        # We need to plot a line chart of cumulative cash flow or daily balance
+        days = []
+        balances = []
+        cum_balance = 0
+        
+        # To make it readable, maybe just take the next 7-14 points
+        data = data[:15]
+
+        for row in data:
+            dt = datetime.strptime(row['dt'], '%Y-%m-%d').strftime('%d/%m')
+            days.append(dt)
+            cum_balance += row['saldo_dia']
+            balances.append(cum_balance)
+
+        if not days:
+            days = ['Hoje']
+            balances = [0]
+
+        plt.style.use('dark_background')
+        fig, ax = plt.subplots(figsize=(8, 2.5), dpi=100)
+        fig.patch.set_facecolor(theme.CARD)
+        ax.set_facecolor(theme.CARD)
+
+        ax.plot(days, balances, color=theme.WARNING, marker='o', linewidth=2)
+        ax.fill_between(days, balances, alpha=0.2, color=theme.WARNING)
+
+        ax.spines['top'].set_visible(False)
+        ax.spines['right'].set_visible(False)
+        ax.spines['left'].set_visible(False)
+        ax.spines['bottom'].set_color(theme.SECONDARY)
+        ax.tick_params(axis='x', colors=theme.TEXT_MUTED)
+        ax.tick_params(axis='y', colors=theme.TEXT_MUTED)
+
+        canvas = FigureCanvasTkAgg(fig, master=self.cf_chart_container)
         canvas.draw()
         canvas.get_tk_widget().pack(fill="x", expand=True)
         plt.close(fig)

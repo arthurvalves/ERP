@@ -61,6 +61,15 @@ class OSModal(ctk.CTkToplevel):
         self.btn_edit_vehicle = ctk.CTkButton(f_header, text="✏️ EDITAR VEÍCULO", command=self.edit_vehicle, state="disabled", height=40,
                                                **theme.btn_secondary(font=theme.font_bold(12)))
         self.btn_edit_vehicle.pack(side="left", padx=10)
+        
+        self.btn_checklist = ctk.CTkButton(f_header, text="📋 CHECKLIST", command=self.open_checklist, state="disabled", height=40,
+                                               **theme.btn_primary(font=theme.font_bold(12)))
+        self.btn_checklist.pack(side="left", padx=10)
+
+        # Warranty Warning Frame (Hidden by default)
+        self.f_warranty_warning = ctk.CTkFrame(self.frame, fg_color=theme.WARNING, corner_radius=8)
+        self.lbl_warranty = ctk.CTkLabel(self.f_warranty_warning, text="⚠️ ATENÇÃO: Este veículo possui itens em GARANTIA!", font=theme.font_bold(14), text_color=theme.BG)
+        self.lbl_warranty.pack(pady=5, padx=10)
 
         f_km = ctk.CTkFrame(f_header, fg_color="transparent")
         f_km.pack(side="left", expand=True, fill="x", padx=10)
@@ -88,6 +97,10 @@ class OSModal(ctk.CTkToplevel):
         ctk.CTkLabel(f_schedule, text="Hora:", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(side="left", padx=(10, 5))
         self.ent_schedule_time = ctk.CTkEntry(f_schedule, placeholder_text="HH:MM", width=80, fg_color=theme.INPUT_BG, border_color=theme.SECONDARY, height=40)
         self.ent_schedule_time.pack(side="left")
+        
+        ctk.CTkLabel(f_schedule, text="Diagnóstico (OBD2):", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(side="left", padx=(20, 5))
+        self.ent_obd2 = ctk.CTkEntry(f_schedule, placeholder_text="Ex: P0300", width=120, fg_color=theme.INPUT_BG, border_color=theme.SECONDARY, height=40)
+        self.ent_obd2.pack(side="left")
 
         ctk.CTkLabel(self.frame, text="📝 Serviço a ser executado / Relato do Cliente:", font=theme.font_bold(14), text_color=theme.TEXT).pack(anchor="w", padx=5)
         self.txt_desc = ctk.CTkTextbox(self.frame, height=80, font=theme.font_body(14), fg_color=theme.INPUT_BG)
@@ -188,6 +201,7 @@ class OSModal(ctk.CTkToplevel):
         if os_data:
             self.cb_status.set(os_data['status'])
             self.txt_desc.insert("1.0", os_data['descricao_problema'] or "")
+            self.ent_obd2.insert(0, os_data.get('codigo_falha_obd2') or "")
             self.customer_id = os_data.get('customer_id')
             self.vehicle_id = os_data.get('vehicle_id')
 
@@ -251,6 +265,25 @@ class OSModal(ctk.CTkToplevel):
         else:
             self.lbl_customer_info.configure(text="Cliente não encontrado!", text_color=theme.DANGER)
         self.btn_edit_vehicle.configure(state="normal")
+        self.btn_checklist.configure(state="normal")
+        self.check_warranties()
+
+    def check_warranties(self):
+        self.f_warranty_warning.pack_forget()
+        if not self.vehicle_id: return
+        from erp_backend.services.history_service import get_active_warranties_for_vehicle
+        warranties = get_active_warranties_for_vehicle(self.vehicle_id)
+        if warranties:
+            items_str = ", ".join([f"{w['nome']} (até {w['validade'][-2:]}/{w['validade'][5:7]}/{w['validade'][:4]})" for w in warranties])
+            self.lbl_warranty.configure(text=f"⚠️ ATENÇÃO: Este veículo possui garantia ativa para: {items_str}")
+            self.f_warranty_warning.pack(fill="x", pady=(0, 10), before=self.frame.winfo_children()[1])
+
+    def open_checklist(self):
+        if not self.os_id:
+            ui_effects.show_toast(self, "Salve a OS primeiro (clique em SALVAR) antes de preencher o checklist.", "warning")
+            return
+        from erp_frontend.modals.checklist_modal import ChecklistModal
+        ChecklistModal(self, self.os_id)
 
     def edit_vehicle(self, plate_suggestion=None):
         if not self.customer_id:
@@ -384,6 +417,8 @@ class OSModal(ctk.CTkToplevel):
         current_km = self.ent_km.get().strip()
         schedule_datetime_str = None
 
+        obd2 = self.ent_obd2.get().strip()
+
         if not self.vehicle_id or not self.customer_id:
             ui_effects.show_toast(self, "Associe um veículo e cliente à OS.", "error")
             return False
@@ -410,17 +445,17 @@ class OSModal(ctk.CTkToplevel):
                 if current_km.isdigit():
                     cur.execute("UPDATE vehicles SET current_km = ? WHERE id = ?", (int(current_km), self.vehicle_id))
 
-                cur.execute("UPDATE service_orders SET customer_id=?, vehicle_id=?, descricao_problema=?, status=?, total_pecas=?, total_servicos=?, total_geral=?, scheduled_start_time=? WHERE id=?",
-                            (self.customer_id, self.vehicle_id, desc, status, t_pecas, t_servicos, t_geral, schedule_datetime_str, self.os_id))
+                cur.execute("UPDATE service_orders SET customer_id=?, vehicle_id=?, descricao_problema=?, codigo_falha_obd2=?, status=?, total_pecas=?, total_servicos=?, total_geral=?, scheduled_start_time=? WHERE id=?",
+                            (self.customer_id, self.vehicle_id, desc, obd2, status, t_pecas, t_servicos, t_geral, schedule_datetime_str, self.os_id))
                 cur.execute("DELETE FROM service_order_items WHERE service_order_id=?", (self.os_id,))
             else:
-                cur.execute("INSERT INTO service_orders (customer_id, vehicle_id, descricao_problema, status, total_pecas, total_servicos, total_geral, scheduled_start_time) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                            (self.customer_id, self.vehicle_id, desc, status, t_pecas, t_servicos, t_geral, schedule_datetime_str))
+                cur.execute("INSERT INTO service_orders (customer_id, vehicle_id, descricao_problema, codigo_falha_obd2, status, total_pecas, total_servicos, total_geral, scheduled_start_time) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                            (self.customer_id, self.vehicle_id, desc, obd2, status, t_pecas, t_servicos, t_geral, schedule_datetime_str))
                 self.os_id = cur.lastrowid
 
             for item in self.items:
-                cur.execute("INSERT INTO service_order_items (service_order_id, product_id, tipo, quantidade, preco_unitario, desconto_item) VALUES (?, ?, ?, ?, ?, ?)",
-                            (self.os_id, item['product_id'], item['tipo'], item['quantidade'], item['preco_unitario'], item.get('desconto_item', 0.0)))
+                cur.execute("INSERT INTO service_order_items (service_order_id, product_id, tipo, quantidade, preco_unitario, desconto_item, technician_id) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                            (self.os_id, item['product_id'], item['tipo'], item['quantidade'], item['preco_unitario'], item.get('desconto_item', 0.0), item.get('technician_id')))
             conn.commit()
             if self.on_save: self.on_save()
             ui_effects.show_toast(self.master, "OS salva com sucesso!", "success")
