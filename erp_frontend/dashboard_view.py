@@ -6,6 +6,7 @@ import matplotlib.pyplot as plt
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 
 from erp_backend.utils.db import get_connection
+from erp_backend.services import maintenance_service
 from erp_frontend import theme
 
 class DashboardView(ctk.CTkFrame):
@@ -36,6 +37,39 @@ class DashboardView(ctk.CTkFrame):
         self.metric_sales, self.sub_sales = self._create_card(self.cards_frame, 0, "Faturamento Mensal", "R$ 0,00", theme.SUCCESS, "💰", subtitle_text="Vendas e O.S. no mês")
         self.metric_active_os, self.sub_active_os = self._create_card(self.cards_frame, 1, "O.S. em Andamento", "0", theme.INFO, "🛠️", subtitle_text="Veículos na oficina")
         self.metric_low_stock, self.sub_low_stock = self._create_card(self.cards_frame, 2, "Estoque Crítico", "0 itens", theme.DANGER, "⚠️", subtitle_text="Abaixo do estoque mínimo")
+
+        # NOTIFICATION CENTER BANNER (clicável)
+        self.notif_banner = ctk.CTkFrame(self, **theme.card_frame_kwargs(border_color=theme.ATTENTION_ORANGE))
+        self.notif_banner.pack(fill="x", padx=32, pady=(0, 20))
+        self.notif_banner.configure(cursor="hand2")
+
+        notif_inner = ctk.CTkFrame(self.notif_banner, fg_color="transparent")
+        notif_inner.pack(fill="x", padx=20, pady=14)
+
+        ctk.CTkLabel(notif_inner, text="📬", font=(theme.FONT_FAMILY, 24)).pack(side="left", padx=(0, 12))
+
+        notif_text_col = ctk.CTkFrame(notif_inner, fg_color="transparent")
+        notif_text_col.pack(side="left", fill="x", expand=True)
+
+        ctk.CTkLabel(notif_text_col, text="CENTRAL DE NOTIFICAÇÕES",
+                     font=theme.font_bold(14), text_color=theme.TEXT).pack(anchor="w")
+        self.notif_subtitle = ctk.CTkLabel(notif_text_col, text="Carregando...",
+                     font=theme.font_body(12), text_color=theme.TEXT_MUTED)
+        self.notif_subtitle.pack(anchor="w")
+
+        ctk.CTkLabel(notif_inner, text="ABRIR  →",
+                     font=theme.font_bold(14), text_color=theme.ATTENTION_ORANGE).pack(side="right")
+
+        # Bind click on the entire banner
+        for widget in [self.notif_banner, notif_inner, notif_text_col, self.notif_subtitle]:
+            widget.bind("<Button-1>", lambda e: self._open_notification_center())
+        # Also children labels
+        for child in notif_inner.winfo_children():
+            child.bind("<Button-1>", lambda e: self._open_notification_center())
+            child.configure(cursor="hand2")
+        for child in notif_text_col.winfo_children():
+            child.bind("<Button-1>", lambda e: self._open_notification_center())
+            child.configure(cursor="hand2")
 
         # CHARTS FRAME
         self.charts_frame = ctk.CTkFrame(self, fg_color="transparent")
@@ -158,10 +192,35 @@ class DashboardView(ctk.CTkFrame):
                     status_str = "PENDENTE"
                 self.tbl_payables.insert("", "end", values=(dt_str, pay_row['razao_social'] or 'Comissão Técnico', f"R$ {pay_row['amount']:.2f}", status_str))
 
+            # Notification Center counts
+            cur.execute("SELECT COUNT(*) AS cnt FROM accounts_receivable WHERE status = 'pending' AND due_date <= date('now', '+7 days')")
+            parcelas_count = cur.fetchone()["cnt"] or 0
+
+            try:
+                manut_alerts = maintenance_service.get_maintenance_alerts()
+                manut_count = sum(1 for a in manut_alerts if ((a['current_km'] or 0) - (a['km_at_last_change'] or 0)) >= a['interval_km'])
+            except:
+                manut_count = 0
+
+            total_notifs = parcelas_count + manut_count
+            if total_notifs > 0:
+                parts = []
+                if parcelas_count > 0:
+                    parts.append(f"💳 {parcelas_count} parcela(s) vencendo em até 7 dias")
+                if manut_count > 0:
+                    parts.append(f"🔧 {manut_count} revisão(ões) pendente(s)")
+                self.notif_subtitle.configure(text="  •  ".join(parts), text_color=theme.ATTENTION_ORANGE)
+            else:
+                self.notif_subtitle.configure(text="Nenhuma pendência no momento ✅", text_color=theme.TEXT_MUTED)
+
         except Exception as e:
             print("Erro no refresh do DB:", e)
         finally:
             conn.close()
+
+    def _open_notification_center(self):
+        from erp_frontend.modals.notification_center_modal import NotificationCenterModal
+        NotificationCenterModal(self.winfo_toplevel())
 
     def _render_chart(self, days, values):
         for widget in self.chart_container.winfo_children():

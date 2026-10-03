@@ -2,6 +2,8 @@ import os
 import sys
 import sqlite3
 import requests
+import time
+import random
 from datetime import datetime, timedelta
 
 # Adds project root to sys.path
@@ -65,6 +67,9 @@ def process_receivables(conn):
             success = send_whatsapp_message(telefone, msg)
             if success:
                 print(f"Lembrete de parcela enviado para {customer_name} ({telefone}).")
+                delay = random.uniform(15, 45)
+                print(f"Pausa de {delay:.1f}s para evitar ban...")
+                time.sleep(delay)
             else:
                 # Reverte marcação se falhou
                 cur.execute("DELETE FROM whatsapp_notifications WHERE reference_type = ? AND reference_id = ?", ('receivable', ar_id))
@@ -75,7 +80,13 @@ def process_maintenance(conn):
     alerts = get_maintenance_alerts()
     cur = conn.cursor()
     
+    mensagens_enviadas_hoje = 0
+    MAX_MANUTENCOES_POR_DIA = 15
+    
     for alert in alerts:
+        if mensagens_enviadas_hoje >= MAX_MANUTENCOES_POR_DIA:
+            print("Limite de manutenções diárias atingido para proteção do número.")
+            break
         vehicle_id = alert['vehicle_id']
         telefone = alert['customer_phone']
         customer_name = alert['customer_name'].split(" ")[0]
@@ -109,6 +120,10 @@ def process_maintenance(conn):
                 print(f"Alerta de manutenção enviado para {customer_name} ({telefone}).")
                 cur.execute("INSERT INTO whatsapp_notifications (reference_type, reference_id) VALUES (?, ?)", (ref_type, vehicle_id))
                 conn.commit()
+                mensagens_enviadas_hoje += 1
+                delay = random.uniform(15, 45)
+                print(f"Pausa de {delay:.1f}s para evitar ban...")
+                time.sleep(delay)
 
 def run_scheduler():
     print(f"Iniciando Notification Scheduler ({datetime.now()})...")

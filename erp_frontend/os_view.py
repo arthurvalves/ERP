@@ -135,6 +135,9 @@ class OSModal(ctk.CTkToplevel):
         self.btn_commission.pack(side="left", padx=(10, 0))
 
         ctk.CTkLabel(f_add, text="[DEL] remover item selecionado", text_color=theme.TEXT_MUTED, font=theme.font_body(10)).pack(side="right", padx=10)
+        
+        btn_catalogo = ctk.CTkButton(f_add, text="📖 CATÁLOGO", height=40, width=100, command=self.open_catalogo, **theme.btn_secondary())
+        btn_catalogo.pack(side="right", padx=5)
 
         columns = ("TIPO", "CÓDIGO", "NOME", "QTD", "UNIT", "TOTAL")
         self.table = TableComponent(self.frame, columns)
@@ -284,6 +287,10 @@ class OSModal(ctk.CTkToplevel):
             return
         from erp_frontend.modals.checklist_modal import ChecklistModal
         ChecklistModal(self, self.os_id)
+        
+    def open_catalogo(self):
+        from erp_frontend.modals.catalogo_tecnico_modal import CatalogoTecnicoModal
+        CatalogoTecnicoModal(self, self.master, os_modal=self)
 
     def edit_vehicle(self, plate_suggestion=None):
         if not self.customer_id:
@@ -377,6 +384,39 @@ class OSModal(ctk.CTkToplevel):
         self.ent_qtd.insert(0, "1")
         self.refresh_items()
         self.ent_code.focus_set()
+        
+    def add_item_by_id(self, product_id, qtd=1.0):
+        technician_name = self.cb_technician.get()
+        technician_id = None
+        if technician_name:
+            tech_data = next((t for t in self.technicians if t['username'] == technician_name), None)
+            if tech_data:
+                technician_id = tech_data['id']
+
+        conn = get_connection()
+        cur = conn.cursor()
+        cur.execute("SELECT id, nome, sku, codigo_barras, preco_venda, is_servico FROM products WHERE id = ?", (product_id,))
+        row = cur.fetchone()
+        conn.close()
+
+        if not row:
+            from erp_frontend.components import ui_effects
+            ui_effects.show_toast(self, f"Peça/Serviço ID '{product_id}' não localizado.", "warning")
+            return
+
+        self.items.append({
+            'product_id': row['id'],
+            'tipo': 'servico' if row['is_servico'] else 'peca',
+            'nome': row['nome'],
+            'codigo': row['sku'] or row['codigo_barras'] or str(row['id']),
+            'quantidade': qtd,
+            'preco_unitario': row['preco_venda'] or 0.0,
+            'desconto_item': 0.0,
+            'technician_id': technician_id,
+            'technician_name': technician_name,
+            'commission_rate': self.custom_commission
+        })
+        self.refresh_items()
 
     def remove_item(self, event=None):
         selected = self.table.selection()

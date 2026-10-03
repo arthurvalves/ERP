@@ -23,6 +23,7 @@ from erp_frontend.maintenance_alerts_view import MaintenanceAlertsView
 from erp_frontend.reports_view import ReportsView
 from erp_frontend.session import get_current_user
 from erp_frontend.users_view import UsersView
+from erp_frontend.catalogo_tecnico_view import CatalogoTecnicoView
 
 ctk.set_appearance_mode("dark")
 ctk.set_default_color_theme("blue")
@@ -201,6 +202,7 @@ class MainWindow(ctk.CTk):
         self._create_dropdown(left, "Operacional", {
             "Ordens de Serviço": lambda: self.show_view(OSView, "operational"),
             "Orçamentos": lambda: self.show_view(QuotesView, "operational"),
+            "Catálogo Técnico": lambda: self.show_view(CatalogoTecnicoView, "operational"),
             "Agenda": lambda: self.show_view(ScheduleView, "operational"),
         })
         self._create_dropdown(left, "Análise", {
