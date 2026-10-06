@@ -77,13 +77,17 @@ class ChecklistModal(ctk.CTkToplevel):
     def load_data(self):
         row = fetchone("SELECT * FROM vehicle_checklists WHERE service_order_id = ?", (self.os_id,))
         if row:
-            self.cb_fuel.set(row.get('combustivel', '1/2'))
-            self.var_estepe.set(row.get('estepe', 0))
-            self.var_macaco.set(row.get('macaco', 0))
-            self.var_chave.set(row.get('chave_roda', 0))
-            self.var_triangulo.set(row.get('triangulo', 0))
-            self.var_radio.set(row.get('radio', 0))
-            if row.get('avarias'):
+            # sqlite3.Row behaves like a dictionary but does not have .get()
+            def get_val(r, key, default):
+                return r[key] if key in r.keys() and r[key] is not None else default
+                
+            self.cb_fuel.set(get_val(row, 'combustivel', '1/2'))
+            self.var_estepe.set(get_val(row, 'estepe', 0))
+            self.var_macaco.set(get_val(row, 'macaco', 0))
+            self.var_chave.set(get_val(row, 'chave_roda', 0))
+            self.var_triangulo.set(get_val(row, 'triangulo', 0))
+            self.var_radio.set(get_val(row, 'radio', 0))
+            if get_val(row, 'avarias', ''):
                 self.txt_avarias.insert("1.0", row['avarias'])
 
     def save(self):

@@ -13,24 +13,33 @@ class UsersView(ctk.CTkFrame):
         self.load_data()
 
     def setup_ui(self):
-        top_frame = ctk.CTkFrame(self, fg_color="transparent")
-        top_frame.pack(fill="x", padx=20, pady=10)
+        from erp_frontend.components import ui
+        
+        header = ui.PageHeader(self, title="Usuários", subtitle="Gerencie acessos e comissões da equipe")
+        header.pack(fill="x", padx=20, pady=(20, 10))
 
-        self.search_entry = ctk.CTkEntry(top_frame, placeholder_text="🔍 BUSCAR USUÁRIO...", height=40, font=theme.font_body(14), fg_color=theme.CARD, border_color=theme.SECONDARY)
-        self.search_entry.pack(side="left", fill="x", expand=True, padx=(0, 20))
-        self.search_entry.bind("<KeyRelease>", lambda e: self.load_data())
+        btn_new = ctk.CTkButton(header.actions_frame, text="Novo Usuário", command=self.new_user, **theme.btn_primary())
+        btn_new.pack(side="left")
 
-        btn_new = ctk.CTkButton(top_frame, text="➕ NOVO USUÁRIO", command=self.new_user, **theme.btn_primary(font=theme.font_bold(14)))
-        btn_new.pack(side="right")
+        card = ui.Card(self)
+        card.pack(fill="both", expand=True, padx=20, pady=10)
+        
+        search_frame = ctk.CTkFrame(card, fg_color="transparent")
+        search_frame.pack(fill="x", padx=15, pady=15)
+        
+        self.search_entry = ui.SearchEntry(search_frame, on_search=lambda v: self.load_data(), placeholder_text="Buscar por nome de usuário...")
+        self.search_entry.pack(side="left", fill="x", expand=True)
+        
+        self.empty_state = ui.EmptyState(card, icon="user", title="Nenhum usuário encontrado")
 
         columns = ("ID", "NOME DE USUÁRIO", "PERFIL", "COMISSÃO PADRÃO")
-        self.table = TableComponent(self, columns)
+        self.table = TableComponent(card, columns)
         self.table.column("ID", width=60)
         self.table.column("NOME DE USUÁRIO", width=300, anchor="w")
         self.table.column("PERFIL", width=150, anchor="w")
         self.table.column("COMISSÃO PADRÃO", width=150)
 
-        self.table.pack(fill="both", expand=True, padx=20, pady=10)
+        self.table.pack(fill="both", expand=True, padx=15, pady=(0, 15))
         self.table.bind("<Double-1>", self.edit_user)
 
     def load_data(self):
@@ -39,6 +48,14 @@ class UsersView(ctk.CTkFrame):
             self.table.delete(item)
 
         users = user_service.get_all_users(search_term)
+        if not users:
+            self.table.pack_forget()
+            self.empty_state.pack(fill="both", expand=True, pady=40)
+            return
+            
+        self.empty_state.pack_forget()
+        self.table.pack(fill="both", expand=True, padx=15, pady=(0, 15))
+        
         for u in users:
             com = (u['commission_rate'] or 0) * 100
             self.table.insert("", "end", iid=str(u['id']), values=(

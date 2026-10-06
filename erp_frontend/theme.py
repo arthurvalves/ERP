@@ -11,7 +11,8 @@ facilitar manutenção futura.
 BG = "#1e1e1e"                 # fundo geral das telas
 SIDEBAR_BG = "#161616"         # fundo da navegação lateral
 CARD = "#2a2a2a"               # cards / painéis / cabeçalhos de tabela
-CARD_ALT = "#232323"           # variação de card (tabelas, linhas)
+CARD_ALT = "#232323"
+CARD_HOVER = "#333333"           # variação de card (tabelas, linhas)
 SECONDARY = "#404040"          # bordas, superfícies secundárias, top bar
 INPUT_BG = "#2a2a2a"
 
@@ -185,3 +186,36 @@ def get_responsive_modal_size(window, size_type="XL"):
     elif size_type == "LG": return (min(1000, screen_w - margin_w), min(700, screen_h - margin_h))
     elif size_type == "XL": return (min(1500, screen_w - margin_w), min(850, screen_h - margin_h))
     return (750, 600)
+
+# --- Spacing Scale ---
+SP_1 = 4
+SP_2 = 8
+SP_3 = 12
+SP_4 = 16
+SP_5 = 20
+SP_6 = 24
+SP_8 = 32
+SP_10 = 40
+
+def btn_ghost(**overrides):
+    cfg = dict(
+        fg_color="transparent",
+        hover_color=SECONDARY,
+        text_color=TEXT,
+        font=font_body(14),
+        corner_radius=RADIUS,
+    )
+    cfg.update(overrides)
+    return cfg
+
+def entry_kwargs(**overrides):
+    cfg = dict(
+        fg_color=INPUT_BG,
+        border_color=SECONDARY,
+        text_color=TEXT,
+        font=font_body(14),
+        corner_radius=RADIUS,
+        height=40,
+    )
+    cfg.update(overrides)
+    return cfg

@@ -12,16 +12,10 @@ class HistoryView(ctk.CTkFrame):
         self.setup_ui()
 
     def setup_ui(self):
-        top_frame = ctk.CTkFrame(self, fg_color="transparent")
-        top_frame.pack(fill="x", padx=20, pady=10)
-
-        self.search_entry = ctk.CTkEntry(top_frame, placeholder_text="🔎 DIGITE A PLACA DO VEÍCULO...", height=45,
-                                          font=theme.font_body(20), fg_color=theme.CARD, border_color=theme.SECONDARY)
-        self.search_entry.pack(side="left", fill="x", expand=True, padx=(0, 20))
-        self.search_entry.bind("<Return>", self.search_history)
-
-        btn_search = ctk.CTkButton(top_frame, text="BUSCAR HISTÓRICO", height=45, command=self.search_history, **theme.btn_primary())
-        btn_search.pack(side="right")
+        from erp_frontend.components import ui
+        
+        header = ui.PageHeader(self, title="Histórico de Veículo", subtitle="Busque todo o histórico de manutenções de um veículo pela placa")
+        header.pack(fill="x", padx=20, pady=(20, 10))
 
         self.info_frame = ctk.CTkFrame(self, **theme.card_frame_kwargs())
         self.info_frame.pack(fill="x", padx=20, pady=10, ipady=10)
@@ -29,19 +23,29 @@ class HistoryView(ctk.CTkFrame):
         self.lbl_vehicle_info.pack(padx=20)
         self.info_frame.pack_forget()
 
-        container = ctk.CTkFrame(self, fg_color="transparent")
-        container.pack(fill="both", expand=True, padx=20, pady=10)
-        container.grid_columnconfigure(0, weight=1)
-        container.grid_rowconfigure(0, weight=1)
-        container.grid_rowconfigure(1, weight=1)
+        card = ui.Card(self)
+        card.pack(fill="both", expand=True, padx=20, pady=10)
+        
+        search_frame = ctk.CTkFrame(card, fg_color="transparent")
+        search_frame.pack(fill="x", padx=15, pady=15)
+        
+        self.search_entry = ui.SearchEntry(search_frame, on_search=lambda v: self.search_history(), placeholder_text="Digite a placa do veículo...")
+        self.search_entry.pack(side="left", fill="x", expand=True)
+
+        self.empty_state = ui.EmptyState(card, icon="search", title="Nenhum histórico encontrado")
+
+        self.container = ctk.CTkFrame(card, fg_color="transparent")
+        self.container.grid_columnconfigure(0, weight=1)
+        self.container.grid_rowconfigure(0, weight=1)
+        self.container.grid_rowconfigure(1, weight=1)
 
         os_columns = ("OS #", "DATA", "STATUS", "TOTAL")
-        self.os_table = TableComponent(container, os_columns)
+        self.os_table = TableComponent(self.container, os_columns)
         self.os_table.grid(row=0, column=0, sticky="nsew", pady=(0, 10))
         self.os_table.bind("<<TreeviewSelect>>", self.on_os_selected)
 
         items_columns = ("TIPO", "DESCRIÇÃO DO ITEM/SERVIÇO", "TÉCNICO RESPONSÁVEL", "QTD", "VALOR")
-        self.items_table = TableComponent(container, items_columns)
+        self.items_table = TableComponent(self.container, items_columns)
         self.items_table.column("TIPO", width=100)
         self.items_table.column("DESCRIÇÃO DO ITEM/SERVIÇO", width=400, anchor="w")
         self.items_table.column("TÉCNICO RESPONSÁVEL", width=200)
@@ -52,6 +56,8 @@ class HistoryView(ctk.CTkFrame):
     def search_history(self, event=None):
         plate = self.search_entry.get()
         if not plate:
+            self.container.pack_forget()
+            self.empty_state.pack(fill="both", expand=True, pady=40)
             return
 
         for i in self.os_table.get_children(): self.os_table.delete(i)
@@ -61,9 +67,13 @@ class HistoryView(ctk.CTkFrame):
         vehicle_data, history = history_service.get_vehicle_history_by_plate(plate)
         self.history_data = history
 
-        if not vehicle_data:
-            messagebox.showinfo("Não Encontrado", f"Nenhum veículo encontrado com a placa '{plate}'.")
+        if not vehicle_data or not history:
+            self.container.pack_forget()
+            self.empty_state.pack(fill="both", expand=True, pady=40)
             return
+
+        self.empty_state.pack_forget()
+        self.container.pack(fill="both", expand=True, padx=15, pady=(0, 15))
 
         self.info_frame.pack(fill="x", padx=20, pady=10, ipady=10)
         vehicle_str = f"{vehicle_data.get('brand', '')} {vehicle_data.get('model', '')} ({vehicle_data.get('year', 'N/A')})"

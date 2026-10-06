@@ -17,11 +17,10 @@ def get_maintenance_alerts():
             WITH LastService AS (
                 SELECT
                     so.vehicle_id,
-                    MAX(v.current_km) as km_at_last_change
+                    MAX(so.km_entrada) as km_at_last_change
                 FROM service_order_items soi
                 JOIN products p ON soi.product_id = p.id
                 JOIN service_orders so ON soi.service_order_id = so.id
-                JOIN vehicles v ON so.vehicle_id = v.id
                 WHERE p.nome LIKE ?
                 GROUP BY so.vehicle_id
             )

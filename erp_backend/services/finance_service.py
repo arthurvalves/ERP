@@ -36,8 +36,7 @@ def generate_installments_for_sale(
 
 def get_receivables(search_term: str = ""):
     """Busca todas as parcelas a receber, com status 'pending' ou 'overdue'."""
-    # Atualiza o status de parcelas vencidas
-    execute("UPDATE accounts_receivable SET status = 'overdue' WHERE due_date < date('now') AND status = 'pending'")
+    # Status visual is handled by the frontend, keep them pending here so other modules don't lose track
 
     sql = """
         SELECT ar.*, c.nome_razao_social
@@ -66,7 +65,7 @@ def settle_installment(installment_id: int, payment_method: str):
     """Dá baixa em uma parcela e registra a entrada no caixa, se aplicável."""
     user_id = get_current_user_id()
     with transaction() as conn:
-        execute_with_conn(conn, "UPDATE accounts_receivable SET status = 'paid', payment_date = date('now') WHERE id = ?", (installment_id,))
+        execute_with_conn(conn, "UPDATE accounts_receivable SET status = 'paid', payment_date = date('now', 'localtime') WHERE id = ?", (installment_id,))
         
         open_session = get_open_session()
         if open_session:

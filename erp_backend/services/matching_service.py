@@ -62,8 +62,11 @@ def find_product_match(item_data: Dict[str, Any], all_products: List[Dict[str, A
     best_ratio, best_match = 0, None
     for p in all_products:
         if p.get('nome_normalizado'):
-            ratio = difflib.SequenceMatcher(None, item_name_norm, p['nome_normalizado']).ratio()
+            db_norm = normalize(p['nome_normalizado'])
+            ratio = difflib.SequenceMatcher(None, item_name_norm, db_norm).ratio()
             if ratio > best_ratio:
                 best_ratio, best_match = ratio, p
     
-    return {'product': best_match, 'confidence': int(best_ratio * 100), 'match_type': 'fuzzy_name'}
+    if best_ratio >= 0.85:
+        return {'product': best_match, 'confidence': int(best_ratio * 100), 'match_type': 'fuzzy_name'}
+    return {'product': None, 'confidence': 0, 'match_type': 'none'}

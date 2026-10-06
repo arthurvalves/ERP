@@ -14,7 +14,7 @@ def center_window(window, width, height):
     
     window.geometry(f'{width}x{height}+{x}+{y}')
 
-def fade_in(window, step=0.15, delay=5):
+def fade_in(window, step=1.0, delay=0):
     """Animação de fade-in para CTkToplevel."""
     window.attributes("-alpha", 0.0)
     window.deiconify()
@@ -29,7 +29,7 @@ def fade_in(window, step=0.15, delay=5):
             
     _fade(0.0)
 
-def fade_out_and_destroy(window, step=0.2, delay=5):
+def fade_out_and_destroy(window, step=1.0, delay=0):
     """Animação de fade-out antes de destruir a janela."""
     def _fade(alpha):
         alpha -= step

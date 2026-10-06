@@ -128,7 +128,7 @@ def get_cash_flow_projection():
             SUM(saida) as saidas,
             SUM(entrada) - SUM(saida) as saldo_dia
         FROM Fluxo
-        WHERE date(dt) >= date('now') AND date(dt) <= date('now', '+60 days')
+        WHERE date(dt) >= date('now', 'localtime') AND date(dt) <= date('now', 'localtime', '+60 days')
         GROUP BY dt
         ORDER BY dt ASC;
     """

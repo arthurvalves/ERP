@@ -44,21 +44,28 @@ class ProductModal(ctk.CTkToplevel):
         ]
 
     def setup_ui(self):
-        self.frame = ctk.CTkFrame(self, fg_color=theme.BG)
+        self.frame = ctk.CTkFrame(self, fg_color="transparent")
+        self.frame.pack(fill="both", expand=True, padx=20, pady=20)
+        
+        self.col_left = ctk.CTkFrame(self.frame, fg_color=theme.CARD_ALT, corner_radius=12)
+        self.col_left.pack(side="left", fill="both", expand=True, padx=(0, 10), pady=10)
+        
+        self.col_right = ctk.CTkFrame(self.frame, fg_color=theme.CARD_ALT, corner_radius=12)
+        self.col_right.pack(side="right", fill="both", expand=True, padx=(10, 0), pady=10)
         self.frame.pack(fill="both", expand=True, padx=20, pady=20)
 
-        ctk.CTkLabel(self.frame, text="Categoria:", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(anchor="w")
-        self.cb_categoria = ctk.CTkOptionMenu(self.frame, values=self.get_categorias(),
+        ctk.CTkLabel(self.col_left, text="Categoria:", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(anchor="w")
+        self.cb_categoria = ctk.CTkOptionMenu(self.col_left, values=self.get_categorias(),
                                                fg_color=theme.SECONDARY, button_color=theme.SECONDARY, button_hover_color=theme.PRIMARY, height=40)
         self.cb_categoria.pack(fill="x", pady=(0, 10))
 
         self.cb_categoria.configure(command=self.aplicar_margem_categoria)
 
-        ctk.CTkLabel(self.frame, text="Nome do Produto:", font=theme.font_bold(14), text_color=theme.TEXT).pack(anchor="w", pady=(10, 0))
-        self.ent_nome = ctk.CTkEntry(self.frame, font=theme.font_body(14), width=400, fg_color=theme.INPUT_BG, border_color=theme.SECONDARY, height=40)
+        ctk.CTkLabel(self.col_left, text="Nome do Produto:", font=theme.font_bold(14), text_color=theme.TEXT).pack(anchor="w", pady=(10, 0))
+        self.ent_nome = ctk.CTkEntry(self.col_left, font=theme.font_body(14), width=400, fg_color=theme.INPUT_BG, border_color=theme.SECONDARY, height=40)
         self.ent_nome.pack(fill="x", pady=(0, 10))
 
-        row1 = ctk.CTkFrame(self.frame, fg_color="transparent")
+        row1 = ctk.CTkFrame(self.col_left, fg_color="transparent")
         row1.pack(fill="x", pady=5)
 
         f_sku = ctk.CTkFrame(row1, fg_color="transparent")
@@ -79,7 +86,7 @@ class ProductModal(ctk.CTkToplevel):
         self.ent_ncm = ctk.CTkEntry(f_ncm, font=theme.font_body(14), fg_color=theme.INPUT_BG, border_color=theme.SECONDARY, state='readonly', height=40)
         self.ent_ncm.pack(fill="x")
 
-        row1_5 = ctk.CTkFrame(self.frame, fg_color="transparent")
+        row1_5 = ctk.CTkFrame(self.col_left, fg_color="transparent")
         row1_5.pack(fill="x", pady=5)
 
         f_cfop = ctk.CTkFrame(row1_5, fg_color="transparent")
@@ -95,12 +102,12 @@ class ProductModal(ctk.CTkToplevel):
                                           fg_color=theme.SECONDARY, button_color=theme.SECONDARY, button_hover_color=theme.PRIMARY, height=40)
         self.cb_tipo.pack(fill="x")
 
-        ctk.CTkLabel(self.frame, text="Custo Unitário (R$):", font=theme.font_bold(14), text_color=theme.TEXT).pack(anchor="w", pady=(15, 0))
-        self.ent_custo = ctk.CTkEntry(self.frame, font=theme.font_body(14), width=200, fg_color=theme.INPUT_BG, border_color=theme.SECONDARY, height=40)
+        ctk.CTkLabel(self.col_right, text="Custo Unitairio (R$):", font=theme.font_bold(14), text_color=theme.TEXT).pack(anchor="w", pady=(15, 0))
+        self.ent_custo = ctk.CTkEntry(self.col_right, font=theme.font_body(14), width=200, fg_color=theme.INPUT_BG, border_color=theme.SECONDARY, height=40)
         self.ent_custo.pack(anchor="w", pady=(0, 10))
         self.ent_custo.bind("<KeyRelease>", self.on_cost_change)
 
-        row2 = ctk.CTkFrame(self.frame, fg_color="transparent")
+        row2 = ctk.CTkFrame(self.col_right, fg_color="transparent")
         row2.pack(fill="x", pady=15)
 
         f_atacado = ctk.CTkFrame(row2, fg_color="transparent")
@@ -122,7 +129,7 @@ class ProductModal(ctk.CTkToplevel):
         self.ent_margem.pack(fill="x")
         self.ent_margem.bind("<KeyRelease>", self.on_margin_change)
 
-        row3 = ctk.CTkFrame(self.frame, fg_color="transparent")
+        row3 = ctk.CTkFrame(self.col_right, fg_color="transparent")
         row3.pack(fill="x", pady=15)
 
         f_min_stock = ctk.CTkFrame(row3, fg_color="transparent")
@@ -143,7 +150,7 @@ class ProductModal(ctk.CTkToplevel):
         self.ent_garantia = ctk.CTkEntry(f_garantia, font=theme.font_body(14), fg_color=theme.INPUT_BG, border_color=theme.SECONDARY, height=40)
         self.ent_garantia.pack(fill="x")
         
-        row4 = ctk.CTkFrame(self.frame, fg_color="transparent")
+        row4 = ctk.CTkFrame(self.col_right, fg_color="transparent")
         row4.pack(fill="x", pady=15)
         
         f_medida = ctk.CTkFrame(row4, fg_color="transparent")
@@ -181,6 +188,7 @@ class ProductModal(ctk.CTkToplevel):
                 self.ent_preco.insert(0, f"{novo_preco:.2f}")
         except ValueError:
             pass
+
 
     def load_data(self):
         if not self.product_id:
@@ -388,83 +396,82 @@ class ProductsView(ctk.CTkFrame):
         super().destroy()
 
     def setup_ui(self):
-        top_frame = ctk.CTkFrame(self, fg_color="transparent")
-        top_frame.pack(fill="x", padx=20, pady=10)
-
-        search_frame = ctk.CTkFrame(top_frame, fg_color="transparent")
-        search_frame.pack(side="left", fill="x", expand=True)
-
-        self.search_entry = ctk.CTkEntry(search_frame, placeholder_text="🔎 BUSCA: NOME / SKU / EAN / FORNECEDOR...", height=40,
-                                          font=theme.font_body(16), fg_color=theme.CARD, border_color=theme.SECONDARY)
-        self.search_entry.pack(fill="x", padx=(0, 20))
-        self.search_entry.bind("<KeyRelease>", self.on_search)
-
-        summary_frame = ctk.CTkFrame(top_frame, **theme.card_frame_kwargs())
-        summary_frame.pack(side="right", padx=10)
-
-        self.lbl_total_prod = ctk.CTkLabel(summary_frame, text="PRODUTOS: 0", font=theme.font_bold(14), text_color=theme.TEXT)
-        self.lbl_total_prod.pack(side="left", padx=15, pady=10)
-
-        self.lbl_critical_stock = ctk.CTkLabel(summary_frame, text="ESTOQUE CRÍTICO: 0", font=theme.font_bold(14), text_color=theme.DANGER)
-        self.lbl_critical_stock.pack(side="left", padx=15, pady=10)
-
-        self.lbl_total_value = ctk.CTkLabel(summary_frame, text="VALOR: R$ 0.00", font=theme.font_bold(14), text_color=theme.SUCCESS)
-        self.lbl_total_value.pack(side="left", padx=15, pady=10)
-
-        actions_frame = ctk.CTkFrame(self, fg_color="transparent")
-        actions_frame.pack(fill="x", padx=20, pady=(0, 10))
-
-        btn_new = ctk.CTkButton(actions_frame, text="[ NOVO ]", command=self.new_product, **theme.btn_primary())
+        from erp_frontend.components import ui
+        
+        # Header
+        header = ui.PageHeader(self, title="Produtos", subtitle="Gerencie seu estoque de peças e serviços")
+        header.pack(fill="x", padx=20, pady=(20, 10))
+        
+        btn_new = ctk.CTkButton(header.actions_frame, text="Novo Produto", command=self.new_product, **theme.btn_primary())
         btn_new.pack(side="left", padx=5)
-
-        btn_edit = ctk.CTkButton(actions_frame, text="[F2] EDITAR", command=self.edit_selected, **theme.btn_secondary())
-        btn_edit.pack(side="left", padx=5)
-
-        btn_refresh = ctk.CTkButton(actions_frame, text="[F5] ATUALIZAR", command=self.load_data,
-                                     **theme.btn_secondary(fg_color=theme.INFO, hover_color="#2563eb", text_color="#ffffff"))
-        btn_refresh.pack(side="left", padx=5)
-
-        btn_recalc = ctk.CTkButton(actions_frame, text="[ RECALCULAR ]", command=self.recalc_stock,
-                                    **theme.btn_secondary(fg_color="#a855f7", hover_color="#9333ea", text_color="#ffffff"))
+        
+        btn_import = ctk.CTkButton(header.actions_frame, text="Importar NF-e", command=self.import_nfe, **theme.btn_secondary())
+        btn_import.pack(side="left", padx=5)
+        
+        btn_recalc = ctk.CTkButton(header.actions_frame, text="Recalcular", command=self.recalc_stock, **theme.btn_ghost())
         btn_recalc.pack(side="left", padx=5)
 
-        btn_import = ctk.CTkButton(actions_frame, text="[F6] IMPORTAR NF-e", command=self.import_nfe, **theme.btn_success())
-        btn_import.pack(side="right", padx=5)
-
-        columns = ("NOME", "CATEGORIA", "SKU", "EAN", "ESTOQUE", "CUSTO", "PREÇO", "STATUS")
-        self.table = TableComponent(self, columns, style="Products.Treeview")
-        self.table.column("NOME", width=350, anchor="w")
-        self.table.column("CATEGORIA", width=150, anchor="w")
-        self.table.column("SKU", width=120)
-        self.table.column("EAN", width=120)
-        self.table.column("ESTOQUE", width=100)
-        self.table.column("CUSTO", width=100)
-        self.table.column("PREÇO", width=100)
-        self.table.column("STATUS", width=120)
-
-        self.table.tag_configure("ok", foreground=theme.SUCCESS)
-        self.table.tag_configure("low", foreground=theme.PRIMARY)
-        self.table.tag_configure("empty", foreground=theme.DANGER)
-
-        self.table.tag_configure("sem_categoria", foreground=theme.WARNING)
-        self.table.tag_configure("ok", foreground="#2ecc71")
-        self.table.tag_configure("low", foreground="#f1c40f")
-        self.table.tag_configure("empty", foreground="#e74c3c")
+        # Stats
+        stats_frame = ctk.CTkFrame(self, fg_color="transparent")
+        stats_frame.pack(fill="x", padx=20, pady=10)
         
-        self.table.pack(fill="both", expand=True, padx=20, pady=10)
-        self.table.bind("<Double-1>", lambda e: self.edit_selected())
-        self.table.bind("<Return>", lambda e: self.edit_selected())
-        self.table.bind("<Button-3>", self._show_context_menu)
+        self.stat_total = ui.StatCard(stats_frame, title="Total de Produtos", value="0", icon="box")
+        self.stat_total.pack(side="left", fill="x", expand=True, padx=(0, 5))
+        
+        self.stat_critical = ui.StatCard(stats_frame, title="Estoque Crítico", value="0", icon="warning")
+        self.stat_critical.pack(side="left", fill="x", expand=True, padx=(5, 5))
+        
+        self.stat_value = ui.StatCard(stats_frame, title="Valor em Estoque", value="R$ 0,00", icon="money")
+        self.stat_value.pack(side="left", fill="x", expand=True, padx=(5, 0))
+
+        # Card & Table
+        card = ui.Card(self)
+        card.pack(fill="both", expand=True, padx=20, pady=10)
+        
+        search_frame = ctk.CTkFrame(card, fg_color="transparent")
+        search_frame.pack(fill="x", padx=15, pady=15)
+        
+        self.search_entry = ui.SearchEntry(search_frame, on_search=lambda v: self.load_data(), placeholder_text="Buscar por nome, SKU, EAN...")
+        self.search_entry.pack(side="left", fill="x", expand=True)
+        
+        # Empty State
+        self.empty_state = ui.EmptyState(card, icon="search", title="Nenhum produto encontrado")
+        
+        from erp_frontend.components.data_list import DataList
+        
+        def _product_status_badge(val):
+            if val == "OK": return "success"
+            elif val == "BAIXO": return "warning"
+            else: return "danger"
+            
+        columns = [
+            {"title": "NOME", "field": "name", "width": 300},
+            {"title": "CATEGORIA", "field": "category", "width": 150},
+            {"title": "SKU", "field": "sku", "width": 100},
+            {"title": "EAN", "field": "ean", "width": 100},
+            {"title": "ESTOQUE", "field": "stock", "width": 100},
+            {"title": "CUSTO", "field": "cost", "width": 100},
+            {"title": "PREÇO", "field": "price", "width": 100},
+            {"title": "STATUS", "field": "status", "width": 100, "is_badge": True, "badge_kind_func": _product_status_badge}
+        ]
+        
+        self.data_list = DataList(
+            card,
+            columns=columns,
+            on_item_click=None,
+            on_item_double_click=self.edit_selected_from_data,
+            on_item_right_click=self._show_context_menu_from_data
+        )
+        self.data_list.pack(fill="both", expand=True, padx=15, pady=(0, 15))
+
         self._create_context_menu()
 
-        footer = ctk.CTkFrame(self, height=30, fg_color=theme.CARD)
+        footer = ctk.CTkFrame(self, height=30, fg_color="transparent")
         footer.pack(side="bottom", fill="x", padx=20, pady=(0, 10))
-        ctk.CTkLabel(footer, text="[F2] Editar | [F5] Atualizar | [Del] Excluir", text_color=theme.TEXT_MUTED).pack(pady=5)
+        ctk.CTkLabel(footer, text="Atalhos: F2 Editar | F5 Atualizar | Del Excluir | F6 Importar NF-e", font=theme.font_body(11), text_color=theme.TEXT_MUTED).pack(pady=5)
 
     def load_data(self, event=None):
         query = self.search_entry.get().strip()
-        for item in self.table.get_children():
-            self.table.delete(item)
 
         conn = get_connection()
         cur = conn.cursor()
@@ -493,70 +500,79 @@ class ProductsView(ctk.CTkFrame):
         
         cur.execute("SELECT SUM(estoque_atual * custo) FROM products WHERE estoque_atual > 0")
         total_val = cur.fetchone()[0] or 0.0
+
+        self.stat_total.lbl_value.configure(text=str(total_prod))
+        self.stat_critical.lbl_value.configure(text=str(critical))
+        self.stat_value.lbl_value.configure(text=f"R$ {total_val:,.2f}")
         
         if not rows:
-            self.table.insert("", "end", values=("Nenhum registro encontrado.", "", "", "", "", "", "", ""))
+            self.data_list.pack_forget()
+            self.empty_state.pack(fill="both", expand=True, pady=40)
         else:
+            self.empty_state.pack_forget()
+            self.data_list.pack(fill="both", expand=True, padx=15, pady=(0, 15))
+            
+            data = []
             for row in rows:
                 est = row['estoque_atual'] or 0.0
                 custo = row['custo'] or 0.0            
                 categoria = row['categoria_nome'] or "A CLASSIFICAR"
                 
                 if est <= 0:
-                    status, tag = "SEM ESTOQUE", "empty"
+                    status = "SEM ESTOQUE"
                 elif est <= 5:
-                    status, tag = "BAIXO", "low"
+                    status = "BAIXO"
                 else:
-                    status, tag = "OK", "ok"
+                    status = "OK"
                 
-                tags = (tag, "sem_categoria" if not row['categoria_nome'] else "")
-                
-                self.table.insert("", "end", iid=str(row['id']), values=(
-                    row['nome'],
-                    categoria,
-                    row['sku'] or "--",
-                    row['codigo_barras'] or "--",
-                    f"{est:.3f}".rstrip('0').rstrip('.'),
-                    f"R$ {custo:.2f}",
-                    f"R$ {row['preco_venda'] or 0.0:.2f}",
-                    status
-                ), tags=tags)
+                data.append({
+                    "id": row['id'],
+                    "name": row['nome'],
+                    "category": categoria,
+                    "sku": row['sku'] or "--",
+                    "ean": row['codigo_barras'] or "--",
+                    "stock": f"{est:.3f}".rstrip('0').rstrip('.'),
+                    "cost": f"R$ {custo:.2f}",
+                    "price": f"R$ {row['preco_venda'] or 0.0:.2f}",
+                    "status": status
+                })
+            
+            self.data_list.set_data(data)
 
         conn.close()
         
-        self.lbl_total_prod.configure(text=f"PRODUTOS: {total_prod}")
-        self.lbl_critical_stock.configure(text=f"ESTOQUE CRÍTICO: {critical}")
-        self.lbl_total_value.configure(text=f"VALOR: R$ {total_val:.2f}")
+        if hasattr(self, 'lbl_total_prod'):
+            self.lbl_total_prod.configure(text=f"PRODUTOS: {total_prod}")
+            self.lbl_critical_stock.configure(text=f"ESTOQUE CRÍTICO: {critical}")
+            self.lbl_total_value.configure(text=f"VALOR: R$ {total_val:.2f}")
 
     def on_search(self, event):
         self.load_data()
 
     def _create_context_menu(self):
-        self.context_menu = Menu(self.table, tearoff=0, font=theme.font_body(12),
+        from tkinter import Menu
+        self.context_menu = Menu(self, tearoff=0, font=theme.font_body(12),
                                   bg=theme.CARD, fg=theme.TEXT, activebackground=theme.PRIMARY,
                                   activeforeground=theme.PRIMARY_FOREGROUND)
         self.context_menu.add_command(label="Novo Produto", command=self.new_product)
-        self.context_menu.add_command(label="Editar Produto Selecionado", command=self.edit_selected)
+        self.context_menu.add_command(label="Editar Produto Selecionado", command=lambda: None)
         self.context_menu.add_separator()
         self.context_menu.add_command(label="Importar NF-e", command=self.import_nfe)
 
-    def _show_context_menu(self, event):
-        selection = self.table.selection()
-        if selection:
-            self.context_menu.entryconfigure("Editar Produto Selecionado", state="normal")
-        else:
-            self.context_menu.entryconfigure("Editar Produto Selecionado", state="disabled")
+    def _show_context_menu_from_data(self, event, data):
+        self.context_menu.entryconfigure("Editar Produto Selecionado", command=lambda: self.edit_selected_from_data(data))
         self.context_menu.post(event.x_root, event.y_root)
 
     def new_product(self):
         ProductModal(self, on_save=self.load_data)
 
-    def edit_selected(self):
-        selected = self.table.selection()
-        if not selected:
-            return
-        product_id = int(selected[0])
+    def edit_selected_from_data(self, data):
+        product_id = int(data['id'])
         ProductModal(self, product_id=product_id, on_save=self.load_data)
+        
+    def edit_selected(self):
+        # Legacy support
+        pass
 
     def import_nfe(self):
         from erp_frontend.nfe_view import NFeView

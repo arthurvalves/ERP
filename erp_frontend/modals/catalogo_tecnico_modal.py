@@ -45,26 +45,7 @@ class CatalogoTecnicoModal(ctk.CTkToplevel):
             return
             
         try:
-            # We call the existing add_product_to_os logic
-            # We need to find the product in DB to add to the OS cart
-            from erp_backend.services.stock_service import get_by_sku
-            from erp_backend.utils.db import fetchone
-            
-            # Fetch the product from DB
-            row = fetchone("SELECT id, sku, codigo_barras FROM products WHERE id = ?", (produto_id,))
-            if row:
-                prod = get_by_sku(row['sku'] or row['codigo_barras'] or str(row['id'])) # It searches by ID or SKU in the OS add_item
-                if not prod:
-                    # Fallback to search_by_barcode if get_by_sku fails
-                    from erp_backend.services.stock_service import search_by_barcode
-                    prod = search_by_barcode(row['codigo_barras'])
-                
-                # if not prod, wait, OSModal add_item takes the string typed in the entry. Let's just pass the SKU or ID to OSModal
-                # OS Modal has add_item_from_code(code, qtd) maybe?
-                # Let's look at OSModal.
-                
-                # Let's just close and tell the OS modal to add this ID.
-                self.os_modal.add_item_by_id(produto_id, 1.0)
-                ui_effects.show_toast(self, "Item adicionado à OS com sucesso!", "success")
+            self.os_modal.add_item_by_id(produto_id, 1.0)
+            ui_effects.show_toast(self, "Item adicionado à OS com sucesso!", "success")
         except Exception as e:
             ui_effects.show_toast(self, f"Erro ao adicionar: {e}", "error")

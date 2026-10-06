@@ -41,7 +41,7 @@ def generate_os_receipt_text(os_id: int, os_data: dict, items: list) -> str:
     
     lines = []
     lines.append("ODAIR AUTOCENTER".center(40))
-    lines.append("52.487.021/0001-8".center(40))
+    lines.append("52.487.021/0001-87".center(40))
     lines.append("RODOVIA AL-430 S/N.º".center(40))
     lines.append("NOVA FLEXEIRAS - 57995-000".center(40))
     lines.append("ORDEM DE SERVICO".center(40))
@@ -78,7 +78,7 @@ def generate_receipt_text(sale_id: int, cart: list, total: float, payment_method
     now = datetime.datetime.now().strftime("%d/%m/%Y %H:%M")
     
     lines = ["ODAIR AUTOCENTER".center(40)]
-    lines.append("52.487.021/0001-8".center(40))
+    lines.append("52.487.021/0001-87".center(40))
     lines.append("RODOVIA AL-430 S/N.º".center(40))
     lines.append("NOVA FLEXEIRAS - 57995-000".center(40))
     lines.append("FONE: (82) 99970-5526".center(40))

@@ -106,27 +106,36 @@ class ServicesView(ctk.CTkFrame):
         self.load_data()
 
     def setup_ui(self):
-        top_frame = ctk.CTkFrame(self, fg_color="transparent")
-        top_frame.pack(fill="x", padx=20, pady=10)
-
-        self.search_entry = ctk.CTkEntry(top_frame, placeholder_text="🔎 BUSCAR SERVIÇO...", height=40,
-                                          font=theme.font_body(16), fg_color=theme.CARD, border_color=theme.SECONDARY)
-        self.search_entry.pack(side="left", fill="x", expand=True, padx=(0, 20))
-        self.search_entry.bind("<KeyRelease>", lambda e: self.load_data())
-
-        btn_new = ctk.CTkButton(top_frame, text="[ NOVO SERVIÇO ]", command=self.new_service, **theme.btn_primary())
-        btn_new.pack(side="right", padx=5)
-
-        btn_edit = ctk.CTkButton(top_frame, text="[ EDITAR ]", command=self.edit_selected, **theme.btn_secondary())
-        btn_edit.pack(side="right", padx=5)
-
+        from erp_frontend.components import ui
+        
+        # Header
+        header = ui.PageHeader(self, title="Serviços (Mão de Obra)", subtitle="Gerencie os serviços oferecidos e tabelas de preço")
+        header.pack(fill="x", padx=20, pady=(20, 10))
+        
+        btn_new = ctk.CTkButton(header.actions_frame, text="Novo Serviço", command=self.new_service, **theme.btn_primary())
+        btn_new.pack(side="left", padx=5)
+        
+        # Card & Table
+        card = ui.Card(self)
+        card.pack(fill="both", expand=True, padx=20, pady=10)
+        
+        search_frame = ctk.CTkFrame(card, fg_color="transparent")
+        search_frame.pack(fill="x", padx=15, pady=15)
+        
+        self.search_entry = ui.SearchEntry(search_frame, on_search=lambda v: self.load_data(), placeholder_text="Buscar por nome de serviço ou código...")
+        self.search_entry.pack(side="left", fill="x", expand=True)
+        
+        # Empty State
+        self.empty_state = ui.EmptyState(card, icon="wrench", title="Nenhum serviço encontrado")
+        
+        # Table
         columns = ("NOME DO SERVIÇO", "SKU", "CATEGORIA", "PREÇO PADRÃO")
-        self.table = TableComponent(self, columns)
+        self.table = TableComponent(card, columns)
         self.table.column("NOME DO SERVIÇO", width=400, anchor="w")
         self.table.column("SKU", width=150)
         self.table.column("CATEGORIA", width=200)
         self.table.column("PREÇO PADRÃO", width=150)
-        self.table.pack(fill="both", expand=True, padx=20, pady=10)
+        self.table.pack(fill="both", expand=True, padx=15, pady=(0, 15))
         self.table.bind("<Double-1>", lambda e: self.edit_selected())
 
     def load_data(self):
@@ -135,6 +144,15 @@ class ServicesView(ctk.CTkFrame):
             self.table.delete(item)
 
         services = service_service.get_all_services(search_term)
+        
+        if not services:
+            self.table.pack_forget()
+            self.empty_state.pack(fill="both", expand=True, pady=40)
+            return
+            
+        self.empty_state.pack_forget()
+        self.table.pack(fill="both", expand=True, padx=15, pady=(0, 15))
+        
         for row in services:
             self.table.insert("", "end", iid=str(row['id']), values=(
                 row['name'],

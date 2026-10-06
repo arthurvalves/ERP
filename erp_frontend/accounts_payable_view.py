@@ -13,19 +13,27 @@ class AccountsPayableView(ctk.CTkFrame):
         self.load_data()
 
     def setup_ui(self):
-        top_frame = ctk.CTkFrame(self, fg_color="transparent")
-        top_frame.pack(fill="x", padx=20, pady=10)
+        from erp_frontend.components import ui
+        
+        header = ui.PageHeader(self, title="Contas a Pagar", subtitle="Gerencie boletos e duplicatas de fornecedores")
+        header.pack(fill="x", padx=20, pady=(20, 10))
 
-        self.search_entry = ctk.CTkEntry(top_frame, placeholder_text="🔎 BUSCA: FORNECEDOR OU DESCRIÇÃO...", height=40,
-                                          font=theme.font_body(16), fg_color=theme.CARD, border_color=theme.SECONDARY)
-        self.search_entry.pack(side="left", fill="x", expand=True, padx=(0, 20))
-        self.search_entry.bind("<KeyRelease>", lambda e: self.load_data())
+        btn_settle = ctk.CTkButton(header.actions_frame, text="Dar Baixa (Pagar)", command=self.settle_payment, **theme.btn_success())
+        btn_settle.pack(side="left", padx=5)
 
-        btn_settle = ctk.CTkButton(top_frame, text="[ DAR BAIXA (PAGAR) ]", command=self.settle_payment, **theme.btn_success())
-        btn_settle.pack(side="right", padx=5)
+        card = ui.Card(self)
+        card.pack(fill="both", expand=True, padx=20, pady=10)
+        
+        search_frame = ctk.CTkFrame(card, fg_color="transparent")
+        search_frame.pack(fill="x", padx=15, pady=15)
+        
+        self.search_entry = ui.SearchEntry(search_frame, on_search=lambda v: self.load_data(), placeholder_text="Buscar por fornecedor ou descrição...")
+        self.search_entry.pack(side="left", fill="x", expand=True)
+        
+        self.empty_state = ui.EmptyState(card, icon="money", title="Nenhuma conta a pagar encontrada")
 
         columns = ("FORNECEDOR", "DESCRIÇÃO", "VENCIMENTO", "VALOR", "PRAZO")
-        self.table = TableComponent(self, columns)
+        self.table = TableComponent(card, columns)
         self.table.column("FORNECEDOR", width=350, anchor="w")
         self.table.column("DESCRIÇÃO", width=250)
         self.table.column("VENCIMENTO", width=120)
@@ -33,10 +41,10 @@ class AccountsPayableView(ctk.CTkFrame):
         self.table.column("PRAZO", width=150)
 
         self.table.tag_configure("red", foreground=theme.DANGER)
-        self.table.tag_configure("yellow", foreground="#f39c12")
+        self.table.tag_configure("yellow", foreground=theme.WARNING)
         self.table.tag_configure("green", foreground=theme.SUCCESS)
 
-        self.table.pack(fill="both", expand=True, padx=20, pady=10)
+        self.table.pack(fill="both", expand=True, padx=15, pady=(0, 15))
 
     def load_data(self):
         search_term = self.search_entry.get().strip()
@@ -44,6 +52,15 @@ class AccountsPayableView(ctk.CTkFrame):
             self.table.delete(item)
 
         payables = payable_service.get_payables(search_term)
+        
+        if not payables:
+            self.table.pack_forget()
+            self.empty_state.pack(fill="both", expand=True, pady=40)
+            return
+            
+        self.empty_state.pack_forget()
+        self.table.pack(fill="both", expand=True, padx=15, pady=(0, 15))
+        
         for row in payables:
             due_date = datetime.strptime(row['due_date'], '%Y-%m-%d').strftime('%d/%m/%Y')
             

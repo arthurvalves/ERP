@@ -12,19 +12,24 @@ class MaintenanceAlertsView(ctk.CTkFrame):
         self.load_data()
 
     def setup_ui(self):
-        top_frame = ctk.CTkFrame(self, fg_color="transparent")
-        top_frame.pack(fill="x", padx=20, pady=10)
+        from erp_frontend.components import ui
+        
+        header = ui.PageHeader(self, title="Alertas de Manutenção", subtitle="Monitoramento preventivo da frota dos clientes")
+        header.pack(fill="x", padx=20, pady=(20, 10))
 
-        ctk.CTkLabel(top_frame, text="ALERTAS DE MANUTENÇÃO PREVENTIVA", font=theme.font_title(24), text_color=theme.PRIMARY).pack(side="left")
+        btn_notify = ctk.CTkButton(header.actions_frame, text="Notificar Cliente", command=self.notify_customer, **theme.btn_primary())
+        btn_notify.pack(side="left", padx=5)
 
-        btn_notify = ctk.CTkButton(top_frame, text="[ NOTIFICAR CLIENTE ]", command=self.notify_customer, **theme.btn_primary())
-        btn_notify.pack(side="right", padx=5)
+        btn_refresh = ctk.CTkButton(header.actions_frame, text="Atualizar", command=self.load_data, **theme.btn_secondary())
+        btn_refresh.pack(side="left", padx=5)
 
-        btn_refresh = ctk.CTkButton(top_frame, text="[ ATUALIZAR ]", command=self.load_data, **theme.btn_secondary())
-        btn_refresh.pack(side="right", padx=5)
+        card = ui.Card(self)
+        card.pack(fill="both", expand=True, padx=20, pady=10)
+        
+        self.empty_state = ui.EmptyState(card, icon="warning", title="Nenhum alerta de manutenção no momento")
 
         columns = ("PLACA", "VEÍCULO", "CLIENTE", "TIPO DE REVISÃO", "KM ATUAL", "KM ÚLTIMA", "STATUS")
-        self.table = TableComponent(self, columns)
+        self.table = TableComponent(card, columns)
         self.table.column("PLACA", width=100)
         self.table.column("VEÍCULO", width=200, anchor="w")
         self.table.column("CLIENTE", width=250, anchor="w")
@@ -32,7 +37,7 @@ class MaintenanceAlertsView(ctk.CTkFrame):
         self.table.column("KM ATUAL", width=100)
         self.table.column("KM ÚLTIMA", width=100)
         self.table.column("STATUS", width=150)
-        self.table.pack(fill="both", expand=True, padx=20, pady=10)
+        self.table.pack(fill="both", expand=True, padx=15, pady=15)
         self.table.tag_configure("due", foreground=theme.DANGER, font=(theme.FONT_FAMILY, 12, "bold"))
 
     def load_data(self):
@@ -40,6 +45,13 @@ class MaintenanceAlertsView(ctk.CTkFrame):
             self.table.delete(item)
 
         alerts = maintenance_service.get_maintenance_alerts()
+        if not alerts:
+            self.table.pack_forget()
+            self.empty_state.pack(fill="both", expand=True, pady=40)
+            return
+            
+        self.empty_state.pack_forget()
+        self.table.pack(fill="both", expand=True, padx=15, pady=15)
         for i, row in enumerate(alerts):
             km_diff = (row['current_km'] or 0) - (row['km_at_last_change'] or 0)
             self.table.insert("", "end", iid=f"{row['vehicle_id']}_{i}", values=(

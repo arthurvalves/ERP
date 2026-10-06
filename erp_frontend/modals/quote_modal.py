@@ -50,12 +50,19 @@ class QuoteModal(ctk.CTkToplevel):
         f_header = ctk.CTkFrame(self.frame, fg_color="transparent")
         f_header.pack(fill="x", pady=(10, 10), padx=10)
 
-        f_placa = ctk.CTkFrame(f_header, fg_color="transparent")
-        f_placa.pack(side="left", expand=True, fill="x", padx=10)
-        ctk.CTkLabel(f_placa, text="🏷️ Placa (Pressione ENTER):", font=theme.font_bold(12), text_color=theme.TEXT_MUTED).pack(anchor="w")
-        self.ent_placa = ctk.CTkEntry(f_placa, height=35, font=theme.font_body(16), fg_color=theme.INPUT_BG, border_color=theme.SECONDARY)
-        self.ent_placa.pack(fill="x")
+        f_placa_box = ctk.CTkFrame(f_header, fg_color="#FFFFFF", border_color="#000000", border_width=1, corner_radius=6, width=160, height=60)
+        f_placa_box.pack_propagate(False)
+        f_placa_box.pack(side="left", padx=10)
+        
+        placa_top = ctk.CTkFrame(f_placa_box, fg_color="#003399", height=15, corner_radius=0)
+        placa_top.pack(fill="x", side="top")
+        ctk.CTkLabel(placa_top, text="MERCOSUL", text_color="#FFFFFF", font=("Arial", 8, "bold"), height=15).pack()
+        
+        self.ent_placa = ctk.CTkEntry(f_placa_box, font=theme.font_title(24), fg_color="transparent", border_width=0, 
+                                      text_color="#000000", justify="center")
+        self.ent_placa.pack(fill="both", expand=True, pady=(2, 0))
         self.ent_placa.bind("<Return>", self.search_vehicle_by_plate)
+        self.ent_placa.bind("<KeyRelease>", self._format_plate)
 
         self.lbl_vehicle_info = ctk.CTkLabel(f_header, text="🚘 Veículo: --", font=theme.font_body(14), text_color=theme.TEXT, anchor="w")
         self.lbl_vehicle_info.pack(side="left", expand=True, fill="x", padx=10)
@@ -124,9 +131,9 @@ class QuoteModal(ctk.CTkToplevel):
             for item in items_data:
                 self.items.append({
                     'product_id': item['product_id'],
-                    'tipo': item['tipo'],
-                    'nome': item['product_name'],
-                    'codigo': item['product_code'],
+                    'tipo': 'servico' if item['is_servico'] else 'peca',
+                    'nome': item['nome'],
+                    'codigo': item['sku'] or item['codigo_barras'],
                     'quantidade': item['quantidade'],
                     'preco_unitario': item['preco_unitario']
                 })
@@ -186,7 +193,12 @@ class QuoteModal(ctk.CTkToplevel):
             if vehicle:
                 self.ent_placa.delete(0, 'end')
                 self.ent_placa.insert(0, vehicle.plate)
-                self.update_vehicle_and_customer_info(vehicle)
+                self.lbl_vehicle_info.configure(text=f"🚘 Veículo: {vehicle.brand} {vehicle.model}")
+                if getattr(vehicle, 'customer_id', None) and vehicle.customer_id:
+                    self.customer_id = vehicle.customer_id
+                    c = customer_service.get_customer_by_id(self.customer_id)
+                    if c:
+                        self.lbl_customer_info.configure(text=f"👤 Cliente: {c.nome_razao_social}")
                 self.btn_edit_vehicle.configure(state="normal")
 
     def add_item(self):
@@ -254,3 +266,11 @@ class QuoteModal(ctk.CTkToplevel):
             self.close()
         except Exception as e:
             ui_effects.show_toast(self, f"Erro ao salvar: {e}", "error")
+
+    def _format_plate(self, event=None):
+        if event and event.keysym in ('BackSpace', 'Delete', 'Left', 'Right'): return
+        from erp_backend.utils import validators
+        raw = self.ent_placa.get()
+        formatted = validators.format_plate(raw)
+        self.ent_placa.delete(0, 'end')
+        self.ent_placa.insert(0, formatted)

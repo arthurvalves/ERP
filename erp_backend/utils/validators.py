@@ -47,8 +47,15 @@ def format_cep(text: str) -> str:
         return f"{digits[:5]}-{digits[5:]}"
     return digits
 
+def is_mercosul(plate: str) -> bool:
+    plate = re.sub(r'[^A-Z0-9]', '', plate.upper())
+    return bool(re.match(r'^[A-Z]{3}[0-9][A-Z][0-9]{2}$', plate))
+
 def format_plate(text: str) -> str:
-    return text.upper().replace("-", "")[:7]
+    cleaned = re.sub(r'[^A-Z0-9]', '', text.upper())[:7]
+    if len(cleaned) == 7 and not is_mercosul(cleaned):
+        return f"{cleaned[:3]}-{cleaned[3:]}"
+    return cleaned
 
 
 # --- INTEGRAÇÃO COM APIs GRATUITAS (BrasilAPI e ViaCEP) ---

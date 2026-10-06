@@ -13,19 +13,21 @@ class ScheduleView(ctk.CTkFrame):
         self.load_schedule()
 
     def setup_ui(self):
-        header = ctk.CTkFrame(self, fg_color="transparent")
-        header.pack(fill="x", padx=20, pady=10)
+        from erp_frontend.components import ui
+        
+        self.header = ui.PageHeader(self, title="Agenda da Oficina", subtitle="Agendamentos da semana")
+        self.header.pack(fill="x", padx=20, pady=(20, 10))
 
-        btn_prev = ctk.CTkButton(header, text="<< Semana Anterior", command=self.prev_week, **theme.btn_secondary())
-        btn_prev.pack(side="left")
+        btn_prev = ctk.CTkButton(self.header.actions_frame, text="<< Anterior", command=self.prev_week, **theme.btn_secondary())
+        btn_prev.pack(side="left", padx=5)
 
-        self.week_label = ctk.CTkLabel(header, text="", font=theme.font_heading(18), text_color=theme.TEXT)
-        self.week_label.pack(side="left", expand=True)
+        self.week_label = ctk.CTkLabel(self.header.actions_frame, text="", font=theme.font_heading(14), text_color=theme.TEXT)
+        self.week_label.pack(side="left", padx=15)
 
-        btn_next = ctk.CTkButton(header, text="Próxima Semana >>", command=self.next_week, **theme.btn_secondary())
-        btn_next.pack(side="right")
+        btn_next = ctk.CTkButton(self.header.actions_frame, text="Próxima >>", command=self.next_week, **theme.btn_secondary())
+        btn_next.pack(side="left", padx=5)
 
-        self.schedule_container = ctk.CTkScrollableFrame(self, fg_color=theme.CARD_ALT)
+        self.schedule_container = ctk.CTkScrollableFrame(self, fg_color="transparent")
         self.schedule_container.pack(fill="both", expand=True, padx=20, pady=10)
 
     def load_schedule(self):
@@ -49,15 +51,28 @@ class ScheduleView(ctk.CTkFrame):
         }
 
         days_of_week = [(start_of_week + timedelta(days=i)) for i in range(7)]
+        today_date = datetime.today().date()
+        
         for i, day in enumerate(days_of_week):
-            day_frame = ctk.CTkFrame(self.schedule_container, **theme.card_frame_kwargs())
+            d_date = day.date()
+            if d_date == today_date:
+                bg_color = theme.PRIMARY
+                txt_color = theme.PRIMARY_FOREGROUND
+            elif d_date < today_date:
+                bg_color = theme.BG
+                txt_color = theme.TEXT_MUTED
+            else:
+                bg_color = theme.CARD
+                txt_color = theme.PRIMARY
+                
+            day_frame = ctk.CTkFrame(self.schedule_container, fg_color=bg_color, corner_radius=theme.RADIUS)
             day_frame.grid(row=0, column=i, sticky="nsew", padx=5, pady=5)
             self.schedule_container.grid_columnconfigure(i, weight=1)
 
             day_in_english = day.strftime("%A").upper()
             day_str = days_translation.get(day_in_english, day_in_english)
             date_str = day.strftime("%d/%m")
-            ctk.CTkLabel(day_frame, text=f"{day_str}\n{date_str}", font=theme.font_bold(14), text_color=theme.PRIMARY).pack(fill="x", pady=5)
+            ctk.CTkLabel(day_frame, text=f"{day_str}\n{date_str}", font=theme.font_bold(14), text_color=txt_color).pack(fill="x", pady=5)
 
             orders_for_day = [
                 order for order in scheduled_orders

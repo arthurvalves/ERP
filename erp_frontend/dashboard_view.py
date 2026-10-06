@@ -1,9 +1,6 @@
 import customtkinter as ctk
 import sqlite3
 from datetime import datetime, timedelta
-import matplotlib
-import matplotlib.pyplot as plt
-from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 
 from erp_backend.utils.db import get_connection
 from erp_backend.services import maintenance_service
@@ -137,10 +134,10 @@ class DashboardView(ctk.CTkFrame):
         cur = conn.cursor()
         try:
             # Metrics
-            cur.execute("SELECT COALESCE(SUM(total), 0) AS total_sales FROM sales WHERE strftime('%Y-%m', data) = strftime('%Y-%m', 'now')")
+            cur.execute("SELECT COALESCE(SUM(total), 0) AS total_sales FROM sales WHERE strftime('%Y-%m', data) = strftime('%Y-%m', 'now', 'localtime')")
             total_sales = cur.fetchone()["total_sales"] or 0
             
-            cur.execute("SELECT COALESCE(SUM(total), 0) AS last_sales FROM sales WHERE strftime('%Y-%m', data) = strftime('%Y-%m', 'now', '-1 month')")
+            cur.execute("SELECT COALESCE(SUM(total), 0) AS last_sales FROM sales WHERE strftime('%Y-%m', data) = strftime('%Y-%m', 'now', 'localtime', '-1 month')")
             last_sales = cur.fetchone()["last_sales"] or 0
             
             if last_sales > 0:
@@ -176,7 +173,12 @@ class DashboardView(ctk.CTkFrame):
 
             # Tables
             for row in self.tbl_os.get_children(): self.tbl_os.delete(row)
-            cur.execute("SELECT id, placa, veiculo, status FROM service_orders ORDER BY data_abertura DESC LIMIT 5")
+            cur.execute("""
+                SELECT so.id, v.plate, v.brand || ' ' || v.model as veiculo, so.status 
+                FROM service_orders so 
+                LEFT JOIN vehicles v ON so.vehicle_id = v.id 
+                ORDER BY so.data_abertura DESC LIMIT 5
+            """)
             for os_row in cur.fetchall():
                 self.tbl_os.insert("", "end", values=(f"#{os_row['id']}", os_row['placa'], os_row['veiculo'], os_row['status'].upper()))
 
@@ -193,7 +195,7 @@ class DashboardView(ctk.CTkFrame):
                 self.tbl_payables.insert("", "end", values=(dt_str, pay_row['razao_social'] or 'Comissão Técnico', f"R$ {pay_row['amount']:.2f}", status_str))
 
             # Notification Center counts
-            cur.execute("SELECT COUNT(*) AS cnt FROM accounts_receivable WHERE status = 'pending' AND due_date <= date('now', '+7 days')")
+            cur.execute("SELECT COUNT(*) AS cnt FROM accounts_receivable WHERE status = 'pending' AND due_date <= date('now', 'localtime', '+7 days')")
             parcelas_count = cur.fetchone()["cnt"] or 0
 
             try:
@@ -225,72 +227,41 @@ class DashboardView(ctk.CTkFrame):
     def _render_chart(self, days, values):
         for widget in self.chart_container.winfo_children():
             widget.destroy()
-
-        plt.style.use('dark_background')
-        fig, ax = plt.subplots(figsize=(8, 2.5), dpi=100)
-        fig.patch.set_facecolor(theme.CARD)
-        ax.set_facecolor(theme.CARD)
-        
-        bars = ax.bar(days, values, color=theme.PRIMARY, alpha=0.8, width=0.5)
-        
-        ax.spines['top'].set_visible(False)
-        ax.spines['right'].set_visible(False)
-        ax.spines['left'].set_visible(False)
-        ax.spines['bottom'].set_color(theme.SECONDARY)
-        ax.tick_params(axis='x', colors=theme.TEXT_MUTED)
-        ax.tick_params(axis='y', colors=theme.TEXT_MUTED)
-        
-        for bar in bars:
-            yval = bar.get_height()
-            if yval > 0:
-                ax.text(bar.get_x() + bar.get_width()/2, yval + (max(values)*0.02), f'R${yval:.0f}', ha='center', va='bottom', color=theme.TEXT, fontsize=9)
-        
-        canvas = FigureCanvasTkAgg(fig, master=self.chart_container)
-        canvas.draw()
-        canvas.get_tk_widget().pack(fill="x", expand=True)
-        plt.close(fig)
+        from erp_frontend.components.ui import BarChart
+        data_dict = dict(zip(days, values))
+        chart = BarChart(self.chart_container, data=data_dict)
+        chart.pack(fill="both", expand=True)
 
     def _render_cf_chart(self):
         for widget in self.cf_chart_container.winfo_children():
             widget.destroy()
+            
+        try:
+            conn = get_connection()
+            cur = conn.cursor()
+            
+            days = []
+            values = []
+            for i in range(7):
+                d = datetime.now() + timedelta(days=i)
+                d_str = d.strftime('%Y-%m-%d')
+                
+                cur.execute("SELECT COALESCE(SUM(amount), 0) as r FROM accounts_receivable WHERE status='pending' AND due_date=?", (d_str,))
+                recv = cur.fetchone()["r"] or 0
+                
+                cur.execute("SELECT COALESCE(SUM(amount), 0) as p FROM accounts_payable WHERE status='pending' AND due_date=?", (d_str,))
+                pay = cur.fetchone()["p"] or 0
+                
+                days.append(d.strftime('%d/%m'))
+                values.append(recv - pay)
+                
+            from erp_frontend.components.ui import BarChart
+            data_dict = dict(zip(days, values))
+            chart = BarChart(self.cf_chart_container, data=data_dict)
+            chart.pack(fill="both", expand=True)
+            
+        except Exception as e:
+            print("Erro CF chart:", e)
+        finally:
+            if 'conn' in locals(): conn.close()
 
-        from erp_backend.services.reports_service import get_cash_flow_projection
-        data = get_cash_flow_projection()
-        
-        # We need to plot a line chart of cumulative cash flow or daily balance
-        days = []
-        balances = []
-        cum_balance = 0
-        
-        # To make it readable, maybe just take the next 7-14 points
-        data = data[:15]
-
-        for row in data:
-            dt = datetime.strptime(row['dt'], '%Y-%m-%d').strftime('%d/%m')
-            days.append(dt)
-            cum_balance += row['saldo_dia']
-            balances.append(cum_balance)
-
-        if not days:
-            days = ['Hoje']
-            balances = [0]
-
-        plt.style.use('dark_background')
-        fig, ax = plt.subplots(figsize=(8, 2.5), dpi=100)
-        fig.patch.set_facecolor(theme.CARD)
-        ax.set_facecolor(theme.CARD)
-
-        ax.plot(days, balances, color=theme.WARNING, marker='o', linewidth=2)
-        ax.fill_between(days, balances, alpha=0.2, color=theme.WARNING)
-
-        ax.spines['top'].set_visible(False)
-        ax.spines['right'].set_visible(False)
-        ax.spines['left'].set_visible(False)
-        ax.spines['bottom'].set_color(theme.SECONDARY)
-        ax.tick_params(axis='x', colors=theme.TEXT_MUTED)
-        ax.tick_params(axis='y', colors=theme.TEXT_MUTED)
-
-        canvas = FigureCanvasTkAgg(fig, master=self.cf_chart_container)
-        canvas.draw()
-        canvas.get_tk_widget().pack(fill="x", expand=True)
-        plt.close(fig)

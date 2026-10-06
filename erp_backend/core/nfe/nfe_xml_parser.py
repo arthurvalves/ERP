@@ -67,11 +67,11 @@ def parse_nfe_xml(xml_content: str) -> Dict[str, Any]:
     # Contas a Pagar (Duplicatas)
     duplicatas = []
     for dup in root.findall('.//{*}dup'):
-        numero = dup.findtext('.//{*}nDup')
+        num_dup = dup.findtext('.//{*}nDup')
         vencimento = dup.findtext('.//{*}dVenc')
         valor = float(dup.findtext('.//{*}vDup') or 0.0)
         duplicatas.append({
-            'numero': numero,
+            'numero': num_dup,
             'vencimento': vencimento,
             'valor': valor
         })

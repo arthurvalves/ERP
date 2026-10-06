@@ -13,22 +13,30 @@ class AccountsReceivableView(ctk.CTkFrame):
         self.load_data()
 
     def setup_ui(self):
-        top_frame = ctk.CTkFrame(self, fg_color="transparent")
-        top_frame.pack(fill="x", padx=20, pady=10)
+        from erp_frontend.components import ui
+        
+        header = ui.PageHeader(self, title="Contas a Receber", subtitle="Gerencie as parcelas do crediário e pagamentos pendentes")
+        header.pack(fill="x", padx=20, pady=(20, 10))
 
-        self.search_entry = ctk.CTkEntry(top_frame, placeholder_text="🔎 BUSCA: CLIENTE OU Nº DA VENDA...", height=40,
-                                          font=theme.font_body(16), fg_color=theme.CARD, border_color=theme.SECONDARY)
-        self.search_entry.pack(side="left", fill="x", expand=True, padx=(0, 20))
-        self.search_entry.bind("<KeyRelease>", lambda e: self.load_data())
+        btn_settle = ctk.CTkButton(header.actions_frame, text="Dar Baixa", command=self.settle_payment, **theme.btn_success())
+        btn_settle.pack(side="left", padx=5)
 
-        btn_settle = ctk.CTkButton(top_frame, text="[ DAR BAIXA ]", command=self.settle_payment, **theme.btn_success())
-        btn_settle.pack(side="right", padx=5)
+        btn_notify = ctk.CTkButton(header.actions_frame, text="Avisar WhatsApp", command=self.notify_customer, **theme.btn_primary())
+        btn_notify.pack(side="left", padx=5)
 
-        btn_notify = ctk.CTkButton(top_frame, text="[ AVISAR WHATSAPP ]", command=self.notify_customer, **theme.btn_primary())
-        btn_notify.pack(side="right", padx=5)
+        card = ui.Card(self)
+        card.pack(fill="both", expand=True, padx=20, pady=10)
+        
+        search_frame = ctk.CTkFrame(card, fg_color="transparent")
+        search_frame.pack(fill="x", padx=15, pady=15)
+        
+        self.search_entry = ui.SearchEntry(search_frame, on_search=lambda v: self.load_data(), placeholder_text="Buscar por cliente ou nº da venda...")
+        self.search_entry.pack(side="left", fill="x", expand=True)
+        
+        self.empty_state = ui.EmptyState(card, icon="money", title="Nenhuma conta a receber encontrada")
 
         columns = ("CLIENTE", "VENDA", "PARCELA", "VENCIMENTO", "VALOR", "STATUS")
-        self.table = TableComponent(self, columns)
+        self.table = TableComponent(card, columns)
         self.table.column("CLIENTE", width=350, anchor="w")
         self.table.column("VENDA", width=80)
         self.table.column("PARCELA", width=100)
@@ -37,9 +45,9 @@ class AccountsReceivableView(ctk.CTkFrame):
         self.table.column("STATUS", width=120)
 
         self.table.tag_configure("overdue", foreground=theme.DANGER)
-        self.table.tag_configure("pending", foreground=theme.PRIMARY)
+        self.table.tag_configure("pending", foreground=theme.WARNING)
 
-        self.table.pack(fill="both", expand=True, padx=20, pady=10)
+        self.table.pack(fill="both", expand=True, padx=15, pady=(0, 15))
 
     def load_data(self):
         search_term = self.search_entry.get().strip()
@@ -47,10 +55,22 @@ class AccountsReceivableView(ctk.CTkFrame):
             self.table.delete(item)
 
         receivables = finance_service.get_receivables(search_term)
+        
+        if not receivables:
+            self.table.pack_forget()
+            self.empty_state.pack(fill="both", expand=True, pady=40)
+            return
+            
+        self.empty_state.pack_forget()
+        self.table.pack(fill="both", expand=True, padx=15, pady=(0, 15))
+        
         for row in receivables:
-            due_date = datetime.strptime(row['due_date'], '%Y-%m-%d').strftime('%d/%m/%Y')
-            status = row['status'].upper()
+            due_date_str = row['due_date']
+            due_date = datetime.strptime(due_date_str, '%Y-%m-%d').strftime('%d/%m/%Y')
             tag = row['status']
+            if tag == 'pending' and due_date_str < datetime.now().strftime('%Y-%m-%d'):
+                tag = 'overdue'
+            status = tag.upper()
 
             self.table.insert("", "end", iid=str(row['id']), values=(
                 row['nome_razao_social'],

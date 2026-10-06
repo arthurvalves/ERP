@@ -36,92 +36,115 @@ class CustomerModal(ctk.CTkToplevel):
         super().destroy()
 
     def setup_ui(self):
-        # HEADER / TITLE
-        header = ctk.CTkFrame(self, fg_color="transparent")
-        header.pack(fill="x", padx=20, pady=(20, 0))
-        ctk.CTkLabel(header, text="👤  " + ("Editar Cliente" if self.customer_id else "Novo Cliente"), 
-                     font=theme.font_title(24), text_color=theme.TEXT).pack(side="left")
-
-        # MAIN CARD
-        main_frame = ctk.CTkFrame(self, **theme.card_frame_kwargs())
-        main_frame.pack(fill="both", expand=True, padx=20, pady=20)
-
-        # LINHA 1 (Nome e CPF)
-        row1 = ctk.CTkFrame(main_frame, fg_color="transparent")
-        row1.pack(fill="x", padx=20, pady=(20, 10))
+        self.frame = ctk.CTkFrame(self, fg_color="transparent")
+        self.frame.pack(fill="both", expand=True, padx=20, pady=20)
         
-        col1 = ctk.CTkFrame(row1, fg_color="transparent")
-        col1.pack(side="left", fill="x", expand=True, padx=(0, 10))
-        ctk.CTkLabel(col1, text="🏢 Nome / Razão Social:", font=theme.font_bold(12), text_color=theme.TEXT_MUTED).pack(anchor="w")
-        self.nome_entry = ctk.CTkEntry(col1, height=40, font=theme.font_body(14), fg_color=theme.INPUT_BG, border_color=theme.SECONDARY)
-        self.nome_entry.pack(fill="x", pady=(5, 0))
-
-        col2 = ctk.CTkFrame(row1, fg_color="transparent")
-        col2.pack(side="left", fill="x", expand=True)
-        ctk.CTkLabel(col2, text="📄 CPF / CNPJ (Autocompleta):", font=theme.font_bold(12), text_color=theme.TEXT_MUTED).pack(anchor="w")
-        self.cpf_cnpj_entry = ctk.CTkEntry(col2, height=40, font=theme.font_body(14), fg_color=theme.INPUT_BG, border_color=theme.SECONDARY)
-        self.cpf_cnpj_entry.pack(fill="x", pady=(5, 0))
+        # Duas colunas
+        self.col_left = ctk.CTkFrame(self.frame, fg_color=theme.CARD_ALT, corner_radius=12)
+        self.col_left.pack(side="left", fill="both", expand=True, padx=(0, 10), pady=10)
+        
+        self.col_right = ctk.CTkFrame(self.frame, fg_color=theme.CARD_ALT, corner_radius=12)
+        self.col_right.pack(side="right", fill="both", expand=True, padx=(10, 0), pady=10)
+        
+        # --- COLUNA ESQUERDA (Dados Principais) ---
+        ctk.CTkLabel(self.col_left, text="👤 DADOS PRINCIPAIS", font=theme.font_bold(16), text_color=theme.PRIMARY).pack(anchor="w", padx=20, pady=(20,10))
+        
+        f_tipo = ctk.CTkFrame(self.col_left, fg_color="transparent")
+        f_tipo.pack(fill="x", padx=20, pady=5)
+        ctk.CTkLabel(f_tipo, text="Tipo de Cliente:", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(anchor="w")
+        self.cb_tipo = ctk.CTkOptionMenu(f_tipo, values=["Física", "Jurídica"], height=40,
+                                          fg_color=theme.INPUT_BG, button_color=theme.SECONDARY, button_hover_color=theme.PRIMARY)
+        self.cb_tipo.pack(fill="x")
+        
+        f_doc = ctk.CTkFrame(self.col_left, fg_color="transparent")
+        f_doc.pack(fill="x", padx=20, pady=5)
+        self.lbl_cpf_cnpj = ctk.CTkLabel(f_doc, text="CPF:", font=theme.font_body(12), text_color=theme.TEXT_MUTED)
+        self.lbl_cpf_cnpj.pack(anchor="w")
+        self.cpf_cnpj_entry = ctk.CTkEntry(f_doc, font=theme.font_body(14), fg_color=theme.INPUT_BG, border_color=theme.SECONDARY, height=40)
+        self.cpf_cnpj_entry.pack(fill="x")
         self.cpf_cnpj_entry.bind("<KeyRelease>", self.on_cpf_cnpj_change)
-
-        # LINHA 2 (Telefone e Email)
-        row2 = ctk.CTkFrame(main_frame, fg_color="transparent")
-        row2.pack(fill="x", padx=20, pady=10)
-
-        col3 = ctk.CTkFrame(row2, fg_color="transparent")
-        col3.pack(side="left", fill="x", expand=True, padx=(0, 10))
-        ctk.CTkLabel(col3, text="📞 Telefone:", font=theme.font_bold(12), text_color=theme.TEXT_MUTED).pack(anchor="w")
-        self.telefone_entry = ctk.CTkEntry(col3, height=40, font=theme.font_body(14), fg_color=theme.INPUT_BG, border_color=theme.SECONDARY)
-        self.telefone_entry.pack(fill="x", pady=(5, 0))
+        
+        f_nome = ctk.CTkFrame(self.col_left, fg_color="transparent")
+        f_nome.pack(fill="x", padx=20, pady=5)
+        self.lbl_nome_razao = ctk.CTkLabel(f_nome, text="Nome Completo:", font=theme.font_body(12), text_color=theme.TEXT_MUTED)
+        self.lbl_nome_razao.pack(anchor="w")
+        self.nome_entry = ctk.CTkEntry(f_nome, font=theme.font_body(14), fg_color=theme.INPUT_BG, border_color=theme.SECONDARY, height=40)
+        self.nome_entry.pack(fill="x")
+        
+        f_contato = ctk.CTkFrame(self.col_left, fg_color="transparent")
+        f_contato.pack(fill="x", padx=20, pady=5)
+        
+        f_tel = ctk.CTkFrame(f_contato, fg_color="transparent")
+        f_tel.pack(side="left", fill="x", expand=True, padx=(0,5))
+        ctk.CTkLabel(f_tel, text="Telefone:", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(anchor="w")
+        self.telefone_entry = ctk.CTkEntry(f_tel, font=theme.font_body(14), fg_color=theme.INPUT_BG, border_color=theme.SECONDARY, height=40)
+        self.telefone_entry.pack(fill="x")
         self.telefone_entry.bind("<KeyRelease>", self.on_phone_change)
-
-        col4 = ctk.CTkFrame(row2, fg_color="transparent")
-        col4.pack(side="left", fill="x", expand=True)
-        ctk.CTkLabel(col4, text="✉️ Email:", font=theme.font_bold(12), text_color=theme.TEXT_MUTED).pack(anchor="w")
-        self.email_entry = ctk.CTkEntry(col4, height=40, font=theme.font_body(14), fg_color=theme.INPUT_BG, border_color=theme.SECONDARY)
-        self.email_entry.pack(fill="x", pady=(5, 0))
-
-        # --- SEÇÃO DE ENDEREÇO (Sub-grid) ---
-        addr_card = ctk.CTkFrame(main_frame, fg_color=theme.CARD_ALT, corner_radius=theme.RADIUS)
-        addr_card.pack(fill="x", padx=20, pady=10, ipadx=10, ipady=10)
         
-        ctk.CTkLabel(addr_card, text="📍 Localização", font=theme.font_bold(14), text_color=theme.PRIMARY).grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 10))
-
-        ctk.CTkLabel(addr_card, text="CEP:", font=theme.font_bold(12), text_color=theme.TEXT_MUTED).grid(row=1, column=0, sticky="w")
-        self.cep_entry = ctk.CTkEntry(addr_card, width=120, height=35, fg_color=theme.INPUT_BG, border_color=theme.SECONDARY)
-        self.cep_entry.grid(row=2, column=0, sticky="w", padx=(0, 10), pady=(0, 10))
+        f_email = ctk.CTkFrame(f_contato, fg_color="transparent")
+        f_email.pack(side="left", fill="x", expand=True, padx=(5,0))
+        ctk.CTkLabel(f_email, text="Email:", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(anchor="w")
+        self.email_entry = ctk.CTkEntry(f_email, font=theme.font_body(14), fg_color=theme.INPUT_BG, border_color=theme.SECONDARY, height=40)
+        self.email_entry.pack(fill="x")
+        
+        # --- COLUNA DIREITA (Endereço) ---
+        ctk.CTkLabel(self.col_right, text="📍 ENDEREÇO", font=theme.font_bold(16), text_color=theme.PRIMARY).pack(anchor="w", padx=20, pady=(20,10))
+        
+        f_cep = ctk.CTkFrame(self.col_right, fg_color="transparent")
+        f_cep.pack(fill="x", padx=20, pady=5)
+        
+        f_cep_in = ctk.CTkFrame(f_cep, fg_color="transparent")
+        f_cep_in.pack(side="left", fill="x", expand=True, padx=(0,5))
+        ctk.CTkLabel(f_cep_in, text="CEP:", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(anchor="w")
+        self.cep_entry = ctk.CTkEntry(f_cep_in, font=theme.font_body(14), fg_color=theme.INPUT_BG, border_color=theme.SECONDARY, height=40)
+        self.cep_entry.pack(fill="x")
         self.cep_entry.bind("<KeyRelease>", self.on_cep_change)
-
-        ctk.CTkLabel(addr_card, text="Endereço (Rua, Número):", font=theme.font_bold(12), text_color=theme.TEXT_MUTED).grid(row=1, column=1, sticky="w")
-        self.rua_entry = ctk.CTkEntry(addr_card, width=380, height=35, fg_color=theme.INPUT_BG, border_color=theme.SECONDARY)
-        self.rua_entry.grid(row=2, column=1, sticky="w", pady=(0, 10))
-
-        ctk.CTkLabel(addr_card, text="Bairro / Cidade / UF:", font=theme.font_bold(12), text_color=theme.TEXT_MUTED).grid(row=3, column=0, columnspan=2, sticky="w")
-        self.cidade_entry = ctk.CTkEntry(addr_card, width=510, height=35, fg_color=theme.INPUT_BG, border_color=theme.SECONDARY)
-        self.cidade_entry.grid(row=4, column=0, columnspan=2, sticky="w", pady=(0, 10))
-
-        ctk.CTkLabel(addr_card, text="Ponto de Referência:", font=theme.font_bold(12), text_color=theme.TEXT_MUTED).grid(row=5, column=0, columnspan=2, sticky="w")
-        self.ref_entry = ctk.CTkEntry(addr_card, width=510, height=35, fg_color=theme.INPUT_BG, border_color=theme.SECONDARY)
-        self.ref_entry.grid(row=6, column=0, columnspan=2, sticky="w", pady=(0, 5))
-        # ------------------------------------
-
-        btn_frame = ctk.CTkFrame(self, fg_color="transparent")
-        btn_frame.pack(fill="x", padx=20, pady=(0, 20))
         
-        if self.customer_id:
-            btn_vehicles = ctk.CTkButton(btn_frame, text="🚗 VEÍCULOS", height=45, command=self.open_vehicles, **theme.btn_secondary())
-            btn_vehicles.pack(side="left", padx=(0, 5))
-            
-        cancel_button = ctk.CTkButton(btn_frame, text="CANCELAR", height=45, command=self.destroy, **theme.btn_secondary())
-        cancel_button.pack(side="left", expand=True, fill="x", padx=(0, 5))
-
-        save_button = ctk.CTkButton(btn_frame, text="✅ SALVAR CLIENTE", height=45, command=self.save_customer, **theme.btn_primary())
-        save_button.pack(side="right", expand=True, fill="x", padx=(5, 0))
-
-        self.nome_entry.focus()
-
+        btn_busca_cep = ctk.CTkButton(f_cep, text="Buscar", width=60, height=40, command=self.buscar_cep, **theme.btn_secondary())
+        btn_busca_cep.pack(side="right", anchor="s")
+        
+        f_rua = ctk.CTkFrame(self.col_right, fg_color="transparent")
+        f_rua.pack(fill="x", padx=20, pady=5)
+        
+        f_end = ctk.CTkFrame(f_rua, fg_color="transparent")
+        f_end.pack(side="left", fill="x", expand=True, padx=(0,5))
+        ctk.CTkLabel(f_end, text="Endereço:", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(anchor="w")
+        self.rua_entry = ctk.CTkEntry(f_end, font=theme.font_body(14), fg_color=theme.INPUT_BG, border_color=theme.SECONDARY, height=40)
+        self.rua_entry.pack(fill="x")
+        
+        f_num = ctk.CTkFrame(f_rua, fg_color="transparent")
+        f_num.pack(side="left", fill="x", expand=True, padx=(5,0))
+        ctk.CTkLabel(f_num, text="Número:", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(anchor="w")
+        self.ref_entry = ctk.CTkEntry(f_num, font=theme.font_body(14), fg_color=theme.INPUT_BG, border_color=theme.SECONDARY, height=40)
+        self.ref_entry.pack(fill="x")
+        
+        f_bairro_cid = ctk.CTkFrame(self.col_right, fg_color="transparent")
+        f_bairro_cid.pack(fill="x", padx=20, pady=5)
+        
+        f_bairro = ctk.CTkFrame(f_bairro_cid, fg_color="transparent")
+        f_bairro.pack(side="left", fill="x", expand=True, padx=(0,5))
+        ctk.CTkLabel(f_bairro, text="Bairro:", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(anchor="w")
+        self.ent_bairro = ctk.CTkEntry(f_bairro, font=theme.font_body(14), fg_color=theme.INPUT_BG, border_color=theme.SECONDARY, height=40)
+        self.ent_bairro.pack(fill="x")
+        
+        f_cid = ctk.CTkFrame(f_bairro_cid, fg_color="transparent")
+        f_cid.pack(side="left", fill="x", expand=True, padx=(5,0))
+        ctk.CTkLabel(f_cid, text="Cidade:", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(anchor="w")
+        self.cidade_entry = ctk.CTkEntry(f_cid, font=theme.font_body(14), fg_color=theme.INPUT_BG, border_color=theme.SECONDARY, height=40)
+        self.cidade_entry.pack(fill="x")
+        
+        # Rodapé
+        f_footer = ctk.CTkFrame(self.frame, fg_color="transparent")
+        f_footer.pack(fill="x", side="bottom", pady=(15, 0))
+        
+        btn_salvar = ctk.CTkButton(f_footer, text="✅ SALVAR", height=45, command=self.save_customer, **theme.btn_primary(font=theme.font_bold(14)))
+        btn_salvar.pack(side="right", padx=(10, 0))
+        
+        btn_cancel = ctk.CTkButton(f_footer, text="CANCELAR", height=45, command=self._close, **theme.btn_secondary())
+        btn_cancel.pack(side="right")
     def open_vehicles(self):
         from erp_frontend.modals.customer_vehicle_modal import CustomerVehiclesModal
-        CustomerVehiclesModal(self, self.customer_id)
+        CustomerVehiclesModal(self, customer_id=self.customer_id, customer_name=self.ent_nome.get().strip())
 
     def on_cpf_cnpj_change(self, event):
         if event.keysym in ('BackSpace', 'Delete', 'Left', 'Right'): return

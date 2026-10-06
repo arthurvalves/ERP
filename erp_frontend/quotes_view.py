@@ -13,25 +13,30 @@ class QuotesView(ctk.CTkFrame):
         self.load_data()
 
     def setup_ui(self):
-        top_frame = ctk.CTkFrame(self, fg_color="transparent")
-        top_frame.pack(fill="x", padx=20, pady=10)
+        from erp_frontend.components import ui
+        
+        header = ui.PageHeader(self, title="Orçamentos", subtitle="Crie e gerencie propostas comerciais")
+        header.pack(fill="x", padx=20, pady=(20, 10))
 
-        self.search_entry = ctk.CTkEntry(top_frame, placeholder_text="🔎 BUSCA: PLACA, CLIENTE OU STATUS...", height=40,
-                                          font=theme.font_body(16), fg_color=theme.CARD, border_color=theme.SECONDARY)
-        self.search_entry.pack(side="left", fill="x", expand=True, padx=(0, 20))
-        self.search_entry.bind("<KeyRelease>", lambda e: self.load_data())
+        btn_new = ctk.CTkButton(header.actions_frame, text="Novo Orçamento", command=self.new_quote, **theme.btn_primary())
+        btn_new.pack(side="left", padx=5)
 
-        btn_new = ctk.CTkButton(top_frame, text="[ NOVO ORÇAMENTO ]", command=self.new_quote, **theme.btn_primary())
-        btn_new.pack(side="right", padx=5)
-
-        btn_edit = ctk.CTkButton(top_frame, text="[ EDITAR ]", command=self.edit_selected, **theme.btn_secondary())
-        btn_edit.pack(side="right", padx=5)
-
-        btn_convert = ctk.CTkButton(top_frame, text="[ CONVERTER EM OS ]", command=self.convert_to_os, **theme.btn_success())
-        btn_convert.pack(side="right", padx=5)
+        btn_convert = ctk.CTkButton(header.actions_frame, text="Converter em OS", command=self.convert_to_os, **theme.btn_success())
+        btn_convert.pack(side="left", padx=5)
+        
+        card = ui.Card(self)
+        card.pack(fill="both", expand=True, padx=20, pady=10)
+        
+        search_frame = ctk.CTkFrame(card, fg_color="transparent")
+        search_frame.pack(fill="x", padx=15, pady=15)
+        
+        self.search_entry = ui.SearchEntry(search_frame, on_search=lambda v: self.load_data(), placeholder_text="Buscar por placa, cliente ou status...")
+        self.search_entry.pack(side="left", fill="x", expand=True)
+        
+        self.empty_state = ui.EmptyState(card, icon="calendar", title="Nenhum orçamento encontrado")
 
         columns = ("ORÇ #", "PLACA", "VEÍCULO", "CLIENTE", "STATUS", "TOTAL", "DATA")
-        self.table = TableComponent(self, columns)
+        self.table = TableComponent(card, columns)
         self.table.column("ORÇ #", width=60)
         self.table.column("PLACA", width=100)
         self.table.column("VEÍCULO", width=200, anchor="w")
@@ -39,12 +44,12 @@ class QuotesView(ctk.CTkFrame):
         self.table.column("STATUS", width=120)
         self.table.column("TOTAL", width=120)
         self.table.column("DATA", width=150)
-        self.table.pack(fill="both", expand=True, padx=20, pady=10)
+        self.table.pack(fill="both", expand=True, padx=15, pady=(0, 15))
         self.table.bind("<Double-1>", lambda e: self.edit_selected())
 
-        footer = ctk.CTkFrame(self, height=30, fg_color=theme.CARD)
+        footer = ctk.CTkFrame(self, height=30, fg_color="transparent")
         footer.pack(side="bottom", fill="x", padx=20, pady=(0, 10))
-        ctk.CTkLabel(footer, text="[F2] Editar | [F5] Atualizar | [Del] Excluir", text_color=theme.TEXT_MUTED).pack(pady=5)
+        ctk.CTkLabel(footer, text="Atalhos: F2 Editar | F5 Atualizar | Del Excluir", font=theme.font_body(11), text_color=theme.TEXT_MUTED).pack(pady=5)
 
     def load_data(self):
         search_term = self.search_entry.get().strip()
@@ -53,9 +58,12 @@ class QuotesView(ctk.CTkFrame):
 
         quotes = quote_service.get_all_quotes(search_term)
         if not quotes:
-            self.table.insert("", "end", values=("Nenhum registro encontrado.", "", "", "", "", "", ""))
+            self.table.pack_forget()
+            self.empty_state.pack(fill="both", expand=True, pady=40)
             return
             
+        self.empty_state.pack_forget()
+        self.table.pack(fill="both", expand=True, padx=15, pady=(0, 15))
         for row in quotes:
             self.table.insert("", "end", iid=str(row['id']), values=(
                 f"{row['id']:05d}",

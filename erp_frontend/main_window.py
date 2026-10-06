@@ -14,6 +14,7 @@ from erp_frontend.customers_view import CustomersView
 from erp_frontend.services_view import ServicesView
 from erp_frontend.printer_view import PrinterView
 from erp_frontend.os_view import OSView
+from erp_frontend.os_board_view import OSBoardView
 from erp_frontend.quotes_view import QuotesView
 from erp_frontend.history_view import HistoryView
 from erp_frontend.accounts_receivable_view import AccountsReceivableView
@@ -139,7 +140,8 @@ class MainWindow(ctk.CTk):
             ("nfe", "📄", "NF-e", lambda: self.show_view(NFeView, "nfe")),
             ("dashboard", "📊", "Dashboard", lambda: self.show_view(DashboardView, "dashboard")),
             ("products", "📦", "Produtos", lambda: self.show_view(ProductsView, "products")),
-            ("operational", "🔧", "Operacional", lambda: self.show_view(OSView, "operational")),
+            ("operational", "🔧", "Ordens de Serviço", lambda: self.show_view(OSView, "operational")),
+            ("board", "📋", "Quadro de OS", lambda: self.show_view(OSBoardView, "board")),
             ("support", "🎧", "Suporte", lambda: self.show_view(HistoryView, "support")),
         ]
 
@@ -201,6 +203,7 @@ class MainWindow(ctk.CTk):
         })
         self._create_dropdown(left, "Operacional", {
             "Ordens de Serviço": lambda: self.show_view(OSView, "operational"),
+            "Quadro de OS (Kanban)": lambda: self.show_view(OSBoardView, "operational"),
             "Orçamentos": lambda: self.show_view(QuotesView, "operational"),
             "Catálogo Técnico": lambda: self.show_view(CatalogoTecnicoView, "operational"),
             "Agenda": lambda: self.show_view(ScheduleView, "operational"),

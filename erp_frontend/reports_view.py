@@ -31,16 +31,17 @@ class ReportsView(ctk.CTkFrame):
         self.setup_abc_tab()
 
     def setup_productivity_tab(self):
+        from erp_frontend.components import ui
         tab = self.tab_productivity
-        top_frame = ctk.CTkFrame(tab, fg_color="transparent")
-        top_frame.pack(fill="x", padx=10, pady=10)
-
-        ctk.CTkLabel(top_frame, text="Relatório de Produtividade por Técnico", font=theme.font_heading(20), text_color=theme.TEXT).pack(side="left")
-        date_frame = ctk.CTkFrame(top_frame, fg_color="transparent")
-        date_frame.pack(side="right")
+        
+        header = ui.PageHeader(tab, title="Produtividade por Técnico", subtitle="Análise de itens e comissões do período")
+        header.pack(fill="x", padx=15, pady=(15, 5))
 
         today = datetime.today()
         start_of_month = today.replace(day=1)
+
+        date_frame = ctk.CTkFrame(header.actions_frame, fg_color="transparent")
+        date_frame.pack(side="left")
 
         ctk.CTkLabel(date_frame, text="De:", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(side="left", padx=(10, 5))
         self.prod_start_date = ctk.CTkEntry(date_frame, width=100, font=theme.font_body(12), fg_color=theme.CARD, border_color=theme.SECONDARY)
@@ -52,11 +53,16 @@ class ReportsView(ctk.CTkFrame):
         self.prod_end_date.insert(0, today.strftime('%d/%m/%Y'))
         self.prod_end_date.pack(side="left")
 
-        btn_generate = ctk.CTkButton(date_frame, text="GERAR", command=self.load_productivity_report, **theme.btn_primary())
+        btn_generate = ctk.CTkButton(date_frame, text="Gerar", command=self.load_productivity_report, **theme.btn_primary())
         btn_generate.pack(side="left", padx=10)
 
+        card = ui.Card(tab)
+        card.pack(fill="both", expand=True, padx=15, pady=15)
+        
+        self.empty_state_prod = ui.EmptyState(card, icon="users", title="Nenhum dado de produtividade no período")
+
         columns = ("TÉCNICO / MECÂNICO", "ITENS REALIZADOS", "VALOR TOTAL GERADO", "COMISSÃO (A PAGAR)")
-        self.productivity_table = TableComponent(tab, columns)
+        self.productivity_table = TableComponent(card, columns)
         self.productivity_table.column("TÉCNICO / MECÂNICO", width=250, anchor="w")
         self.productivity_table.column("ITENS REALIZADOS", width=150, anchor="c")
         self.productivity_table.column("VALOR TOTAL GERADO", width=200, anchor="e")
@@ -64,19 +70,25 @@ class ReportsView(ctk.CTkFrame):
         self.productivity_table.pack(fill="both", expand=True, padx=10, pady=10)
 
     def setup_suggestions_tab(self):
+        from erp_frontend.components import ui
         tab = self.tab_suggestions
-        top_frame = ctk.CTkFrame(tab, fg_color="transparent")
-        top_frame.pack(fill="x", padx=10, pady=10)
-
-        ctk.CTkLabel(top_frame, text="Lista de Produtos com Estoque Baixo", font=theme.font_heading(20), text_color=theme.TEXT).pack(side="left")
-        btn_refresh = ctk.CTkButton(top_frame, text="ATUALIZAR LISTA", command=self.load_suggestions_report, **theme.btn_primary())
-        btn_refresh.pack(side="right")
         
-        btn_pdf = ctk.CTkButton(top_frame, text="📄 GERAR PDF DE COMPRAS", command=self.generate_purchase_pdf, **theme.btn_secondary())
-        btn_pdf.pack(side="right", padx=(0, 10))
+        header = ui.PageHeader(tab, title="Sugestão de Compras", subtitle="Produtos com estoque abaixo do mínimo")
+        header.pack(fill="x", padx=15, pady=(15, 5))
+
+        btn_pdf = ctk.CTkButton(header.actions_frame, text="📄 Gerar PDF", command=self.generate_purchase_pdf, **theme.btn_secondary())
+        btn_pdf.pack(side="left", padx=5)
+
+        btn_refresh = ctk.CTkButton(header.actions_frame, text="Atualizar Lista", command=self.load_suggestions_report, **theme.btn_primary())
+        btn_refresh.pack(side="left", padx=5)
+
+        card = ui.Card(tab)
+        card.pack(fill="both", expand=True, padx=15, pady=15)
+        
+        self.empty_state_sugg = ui.EmptyState(card, icon="box", title="Nenhum produto precisando de reposição")
 
         columns = ("PRODUTO", "SKU", "ESTOQUE ATUAL", "ESTOQUE MÍNIMO", "SUGESTÃO DE COMPRA")
-        self.suggestions_table = TableComponent(tab, columns)
+        self.suggestions_table = TableComponent(card, columns)
         self.suggestions_table.column("PRODUTO", width=400, anchor="w")
         self.suggestions_table.column("SKU", width=150)
         self.suggestions_table.column("ESTOQUE ATUAL", width=150, anchor="c")
@@ -88,17 +100,17 @@ class ReportsView(ctk.CTkFrame):
         self.load_suggestions_report()
 
     def setup_sales_tab(self):
+        from erp_frontend.components import ui
         tab = self.tab_sales
-        top_frame = ctk.CTkFrame(tab, fg_color="transparent")
-        top_frame.pack(fill="x", padx=10, pady=10)
-
-        ctk.CTkLabel(top_frame, text="Relatório de Vendas por Período", font=theme.font_heading(20), text_color=theme.TEXT).pack(side="left")
-
-        date_frame = ctk.CTkFrame(top_frame, fg_color="transparent")
-        date_frame.pack(side="right")
+        
+        header = ui.PageHeader(tab, title="Vendas por Período", subtitle="Resumo financeiro por forma de pagamento")
+        header.pack(fill="x", padx=15, pady=(15, 5))
 
         today = datetime.today()
         start_of_month = today.replace(day=1)
+
+        date_frame = ctk.CTkFrame(header.actions_frame, fg_color="transparent")
+        date_frame.pack(side="left")
 
         ctk.CTkLabel(date_frame, text="De:", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(side="left", padx=(10, 5))
         self.sales_start_date = ctk.CTkEntry(date_frame, width=100, font=theme.font_body(12), fg_color=theme.CARD, border_color=theme.SECONDARY)
@@ -110,11 +122,16 @@ class ReportsView(ctk.CTkFrame):
         self.sales_end_date.insert(0, today.strftime('%d/%m/%Y'))
         self.sales_end_date.pack(side="left")
 
-        btn_generate = ctk.CTkButton(date_frame, text="GERAR", command=self.load_sales_report, **theme.btn_primary())
+        btn_generate = ctk.CTkButton(date_frame, text="Gerar", command=self.load_sales_report, **theme.btn_primary())
         btn_generate.pack(side="left", padx=10)
 
+        card = ui.Card(tab)
+        card.pack(fill="both", expand=True, padx=15, pady=15)
+        
+        self.empty_state_sales = ui.EmptyState(card, icon="trending-up", title="Nenhuma venda registrada no período")
+
         columns = ("FORMA DE PAGAMENTO", "Nº DE VENDAS", "VALOR TOTAL")
-        self.sales_table = TableComponent(tab, columns)
+        self.sales_table = TableComponent(card, columns)
         self.sales_table.column("FORMA DE PAGAMENTO", width=300, anchor="w")
         self.sales_table.column("Nº DE VENDAS", width=200, anchor="c")
         self.sales_table.column("VALOR TOTAL", width=200, anchor="e")
@@ -137,6 +154,14 @@ class ReportsView(ctk.CTkFrame):
 
         report_data = reports_service.get_technician_productivity(start_date, end_date)
 
+        if not report_data:
+            self.productivity_table.pack_forget()
+            self.empty_state_prod.pack(fill="both", expand=True, pady=40)
+            return
+            
+        self.empty_state_prod.pack_forget()
+        self.productivity_table.pack(fill="both", expand=True, padx=15, pady=15)
+        
         total_geral = 0.0
         total_comissao = 0.0
         for row in report_data:
@@ -158,6 +183,14 @@ class ReportsView(ctk.CTkFrame):
             self.suggestions_table.delete(item)
 
         suggestions = product_service.get_purchase_suggestions()
+
+        if not suggestions:
+            self.suggestions_table.pack_forget()
+            self.empty_state_sugg.pack(fill="both", expand=True, pady=40)
+            return
+            
+        self.empty_state_sugg.pack_forget()
+        self.suggestions_table.pack(fill="both", expand=True, padx=15, pady=15)
 
         for row in suggestions:
             suggestion_qty = (row['estoque_minimo'] or 0) - (row['estoque_atual'] or 0)
@@ -184,6 +217,14 @@ class ReportsView(ctk.CTkFrame):
             self.sales_table.delete(item)
 
         report_data = reports_service.get_sales_by_period(start_date, end_date)
+
+        if not report_data:
+            self.sales_table.pack_forget()
+            self.empty_state_sales.pack(fill="both", expand=True, pady=40)
+            return
+            
+        self.empty_state_sales.pack_forget()
+        self.sales_table.pack(fill="both", expand=True, padx=15, pady=15)
 
         total_geral = 0.0
         for row in report_data:
@@ -265,17 +306,17 @@ class ReportsView(ctk.CTkFrame):
             messagebox.showerror("Erro", f"Nao foi possivel gerar o PDF.\n{e}")
 
     def setup_abc_tab(self):
+        from erp_frontend.components import ui
         tab = self.tab_abc
-        top_frame = ctk.CTkFrame(tab, fg_color="transparent")
-        top_frame.pack(fill="x", padx=10, pady=10)
-
-        ctk.CTkLabel(top_frame, text="Curva ABC (Top Lucratividade)", font=theme.font_heading(20), text_color=theme.TEXT).pack(side="left")
         
-        date_frame = ctk.CTkFrame(top_frame, fg_color="transparent")
-        date_frame.pack(side="right")
+        header = ui.PageHeader(tab, title="Curva ABC", subtitle="Top produtos/serviços por lucratividade")
+        header.pack(fill="x", padx=15, pady=(15, 5))
 
         today = datetime.today()
         start_of_month = today.replace(day=1)
+
+        date_frame = ctk.CTkFrame(header.actions_frame, fg_color="transparent")
+        date_frame.pack(side="left")
 
         ctk.CTkLabel(date_frame, text="De:", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(side="left", padx=(10, 5))
         self.abc_start_date = ctk.CTkEntry(date_frame, width=100, font=theme.font_body(12), fg_color=theme.CARD, border_color=theme.SECONDARY)
@@ -287,11 +328,16 @@ class ReportsView(ctk.CTkFrame):
         self.abc_end_date.insert(0, today.strftime('%d/%m/%Y'))
         self.abc_end_date.pack(side="left")
 
-        btn_generate = ctk.CTkButton(date_frame, text="GERAR CURVA ABC", command=self.load_abc_report, **theme.btn_primary())
+        btn_generate = ctk.CTkButton(date_frame, text="Gerar Curva ABC", command=self.load_abc_report, **theme.btn_primary())
         btn_generate.pack(side="left", padx=10)
 
+        card = ui.Card(tab)
+        card.pack(fill="both", expand=True, padx=15, pady=15)
+        
+        self.empty_state_abc = ui.EmptyState(card, icon="bar-chart", title="Sem dados para curva ABC no período")
+
         columns = ("RANK", "PRODUTO / SERVIÇO", "SKU", "QTD VENDIDA", "VALOR TOTAL", "CLASSIFICAÇÃO")
-        self.abc_table = TableComponent(tab, columns)
+        self.abc_table = TableComponent(card, columns)
         self.abc_table.column("RANK", width=80, anchor="c")
         self.abc_table.column("PRODUTO / SERVIÇO", width=300, anchor="w")
         self.abc_table.column("SKU", width=150, anchor="c")

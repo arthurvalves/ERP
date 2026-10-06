@@ -48,6 +48,6 @@ def get_active_warranties_for_vehicle(vehicle_id: int):
         JOIN products p ON soi.product_id = p.id
         WHERE so.vehicle_id = ? AND so.status = 'Faturada'
           AND p.dias_garantia > 0
-          AND date(so.data_abertura, '+' || p.dias_garantia || ' days') >= date('now')
+          AND date(so.data_abertura, '+' || p.dias_garantia || ' days') >= date('now', 'localtime')
     """
     return fetchall(query, (vehicle_id,))

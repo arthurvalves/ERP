@@ -45,13 +45,14 @@ def add_sale_item(sale_id: int, product_id: int, quantidade: float, preco_unitar
     cur = conn.cursor()
         
     # 1. Verifica o stock atual
-    cur.execute("SELECT estoque_atual, nome FROM products WHERE id = ?", (product_id,))
+    cur.execute("SELECT estoque_atual, nome, is_servico FROM products WHERE id = ?", (product_id,))
     prod = cur.fetchone()
         
     if not prod:
         raise ValueError("Produto não encontrado.")
             
-    if prod['estoque_atual'] < quantidade:
+    is_servico = bool(prod['is_servico'])
+    if not is_servico and prod['estoque_atual'] < quantidade:
         raise ValueError(
             f"Estoque insuficiente para '{prod['nome']}'. "
             f"Tentativa: {quantidade} | Disponível: {prod['estoque_atual']}"
@@ -67,7 +68,8 @@ def add_sale_item(sale_id: int, product_id: int, quantidade: float, preco_unitar
     item_id = cur.lastrowid
 
     # 3. Regista o movimento de stock e o log de auditoria
-    record_movement(product_id, 'saida', -abs(quantidade), preco_unitario, 'PDV', sale_id, conn=conn)
+    if not is_servico:
+        record_movement(product_id, 'saida', -abs(quantidade), preco_unitario, 'PDV', sale_id, conn=conn)
     log('sale_item', item_id, 'CREATE', {'sale_id': sale_id, 'product_id': product_id, 'q': quantidade}, user_id=user_id, conn=conn)
     
     return item_id

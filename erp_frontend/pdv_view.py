@@ -100,7 +100,7 @@ class DiscountModal(ctk.CTkToplevel):
 
         btn_frame = ctk.CTkFrame(main_frame, fg_color="transparent")
         btn_frame.pack(side="bottom", fill="x", pady=10)
-        ctk.CTkButton(btn_frame, text="✅ APLICAR", command=self.apply, height=40, font=("Roboto", 16, "bold")).pack(fill="x")
+        ctk.CTkButton(btn_frame, text="✅ APLICAR", command=self.apply, height=40, **theme.btn_primary()).pack(fill="x")
 
 
 class PaymentModal(ctk.CTkToplevel):
@@ -116,7 +116,7 @@ class PaymentModal(ctk.CTkToplevel):
         self.total = total
         self.on_success = on_success
         
-        self.payment_methods = ["DINHEIRO", "PIX", "CRÉDITO", "DÉBITO", "CREDIÁRIO"]
+        self.payment_methods = ["DINHEIRO", "PIX", "CARTÃO DE CRÉDITO", "CARTÃO DE DÉBITO", "CREDIÁRIO"]
         self.current_payment_method = "DINHEIRO"
         self.customer_id = None
         self.credit_installments_count = 1
@@ -143,7 +143,7 @@ class PaymentModal(ctk.CTkToplevel):
         title_lbl = ctk.CTkLabel(header, text="💳 FINALIZAR VENDA", font=theme.font_title(28), text_color=theme.PRIMARY)
         title_lbl.pack(side="left")
         
-        self.lbl_total = ctk.CTkLabel(header, text=f"R$ {self.total:.2f}", font=("Poppins", 48, "bold"), text_color=theme.SUCCESS)
+        self.lbl_total = ctk.CTkLabel(header, text=f"R$ {self.total:.2f}", font=theme.font_title(48), text_color=theme.SUCCESS)
         self.lbl_total.pack(side="right")
 
         content = ctk.CTkFrame(self, fg_color="transparent")
@@ -186,10 +186,11 @@ class PaymentModal(ctk.CTkToplevel):
 
         self.btn_methods = {}
         for i, method in enumerate(self.payment_methods):
+            icons = {"DINHEIRO": "💵", "PIX": "❖", "CARTÃO DE CRÉDITO": "💳", "CARTÃO DE DÉBITO": "💳", "CREDIÁRIO": "📝"}
             btn = ctk.CTkButton(
-                self.methods_frame, text=method, height=45, font=("Poppins", 14, "bold"),
+                self.methods_frame, text=f"{icons.get(method, '')}\n{method}", height=60, font=theme.font_bold(14),
                 fg_color=theme.PRIMARY if method == self.current_payment_method else theme.CARD_ALT,
-                text_color=theme.TEXT if method == self.current_payment_method else theme.TEXT_MUTED,
+                text_color=theme.PRIMARY_FOREGROUND if method == self.current_payment_method else theme.TEXT_MUTED,
                 command=lambda m=method: self.set_payment_method(m)
             )
             btn.grid(row=i//3, column=i%3, sticky="nsew", padx=5, pady=5)
@@ -269,7 +270,7 @@ class PaymentModal(ctk.CTkToplevel):
             self.ent_installments.focus_set()
             if not self.customer_id:
                 ui_effects.show_toast(self, "Atenção: Venda no crediário exige Cliente vinculado.", "warning")
-        elif method == "CRÉDITO":
+        elif method == "CARTÃO DE CRÉDITO":
             self.f_credito.pack(fill="x", pady=10)
             
         self.update_total_display()
@@ -288,7 +289,7 @@ class PaymentModal(ctk.CTkToplevel):
         base = max(0.0, self.total - desc)
         interest_added = 0.0
         
-        if self.current_payment_method == "CRÉDITO" and self.credit_installments_count > 3:
+        if self.current_payment_method == "CARTÃO DE CRÉDITO" and self.credit_installments_count > 3:
             # 0.58% per installment after 3
             rate = self.credit_installments_count * 0.0058
             interest_added = base * rate
@@ -311,7 +312,7 @@ class PaymentModal(ctk.CTkToplevel):
             else:
                 self.lbl_troco.configure(text=f"Faltam: R$ {abs(troco):.2f}", text_color=theme.DANGER)
                 
-        elif self.current_payment_method == "CRÉDITO" and rebuild_credit_options:
+        elif self.current_payment_method == "CARTÃO DE CRÉDITO" and rebuild_credit_options:
             base_for_credit = max(0.0, self.total - desc)
             options = []
             current_found = False
@@ -373,14 +374,15 @@ class PaymentModal(ctk.CTkToplevel):
                 ui_effects.show_toast(self, "É obrigatório vincular um cliente para crediário.", "error")
                 return
                 
-        elif payment_method == "CRÉDITO":
+        elif payment_method == "CARTÃO DE CRÉDITO":
             installments = self.credit_installments_count
             
-        # Adjust the discount we pass to the DB so that the final sum matches.
-        # Base items sum is X. DB computes: final = X - desc_total.
-        # We want: final = X - desc_total + interest.
-        # So the effective discount to pass is (desc_total - interest).
-        desc_total = desc_total - interest_added
+        if interest_added > 0:
+            ui_effects.show_toast(self, f"Acréscimo de R$ {interest_added:.2f} aplicado nos itens.", "info")
+            if self.total > 0:
+                ratio = (self.total + interest_added) / self.total
+                for i in self.cart:
+                    i['preco_unitario'] *= ratio
 
         items = [{'product_id': i['product'].id, 'quantidade': i['quantidade'], 'preco_unitario': i['preco_unitario'], 'desconto_item': i.get('desconto_item', 0.0)} for i in self.cart]
         try:
@@ -431,11 +433,9 @@ class PDVView(ctk.CTkFrame):
         self.bind_shortcuts()
 
     def setup_ui(self):
-        """Sets up the main UI components for the PDV view."""
-        left_panel = ctk.CTkFrame(self, width=600, fg_color="transparent")
-        left_panel.pack(side="left", fill="both", expand=True, padx=10, pady=10)
-
-        # Adiciona um título e ícone para a barra de scanner
+        left_panel = ctk.CTkFrame(self, fg_color="transparent")
+        left_panel.pack(side="left", fill="both", expand=True, padx=20, pady=20)
+        
         scanner_header = ctk.CTkFrame(left_panel, fg_color="transparent")
         scanner_header.pack(fill="x", pady=(0, 5))
         ctk.CTkLabel(scanner_header, text="SCANNER ║", font=theme.font_bold(14), text_color=theme.PRIMARY).pack(side="left")
@@ -444,42 +444,38 @@ class PDVView(ctk.CTkFrame):
         self.scanner = InputBarScanner(left_panel, on_submit=self.add_product_from_scanner)
         self.scanner.pack(fill="x", pady=(0, 10))
 
-        columns = ("PRODUTO", "QTD", "UNIT", "DESC.", "SUBTOTAL")
-        self.table = TableComponent(left_panel, columns, style="PDV.Treeview")
-        self.table.column("PRODUTO", width=400, anchor="w")
-        self.table.column("QTD", width=80)
-        self.table.column("UNIT", width=120)
-        self.table.column("DESC.", width=100)
-        self.table.column("SUBTOTAL", width=120)
-        self.table.tag_configure("normal_row", background=theme.CARD_ALT, foreground=theme.TEXT)
-        self.table.tag_configure("last_added", background=theme.PRIMARY, foreground=theme.PRIMARY_FOREGROUND)
-        self.table.pack(fill="both", expand=True)
-
-        style = ttk.Style()
-        style.configure("PDV.Treeview", font=(theme.FONT_FAMILY, 16), rowheight=45)
-        style.configure("PDV.Treeview.Heading", font=(theme.FONT_FAMILY, 14, "bold"))
-
-        right_panel = ctk.CTkFrame(self, width=350, **theme.card_frame_kwargs())
-        right_panel.pack(side="right", fill="y", padx=(0, 10), pady=10)
+        # Cart list instead of Treeview
+        self.cart_scroll = ctk.CTkScrollableFrame(left_panel, fg_color="transparent")
+        self.cart_scroll.pack(fill="both", expand=True)
+        
+        # Right panel
+        right_panel = ctk.CTkFrame(self, width=400, **theme.card_frame_kwargs())
+        right_panel.pack(side="right", fill="y", padx=(0, 20), pady=20)
         right_panel.pack_propagate(False)
 
         actions_frame = ctk.CTkFrame(right_panel, fg_color="transparent")
-        actions_frame.pack(side="top", fill="x", padx=10, pady=20)
+        actions_frame.pack(side="top", fill="x", padx=20, pady=20)
 
-        btn_finalize = ctk.CTkButton(actions_frame, text="[F2] FINALIZAR VENDA", command=self.finalize_sale, height=60, **theme.btn_success(font=theme.font_bold(18)))
-        btn_finalize.pack(fill="x", pady=5)
+        # Botões de Ação Movidos para cima
+        btn_finalize = ctk.CTkButton(actions_frame, text="FINALIZAR VENDA", command=self.finalize_sale, height=60, **theme.btn_success(font=theme.font_bold(18)))
+        btn_finalize.pack(fill="x", pady=(0, 2))
+        ctk.CTkLabel(actions_frame, text="Atalho: [F2]", font=theme.font_body(11), text_color=theme.TEXT_MUTED).pack(pady=(0, 15))
 
-        btn_discount = ctk.CTkButton(actions_frame, text="[F3] DESCONTO NO ITEM", command=self.apply_item_discount, height=50, **theme.btn_secondary(font=theme.font_bold(16)))
-        btn_discount.pack(fill="x", pady=5)
+        btn_discount = ctk.CTkButton(actions_frame, text="DESCONTO NO ITEM", command=self.apply_item_discount, height=45, **theme.btn_secondary(font=theme.font_bold(14)))
+        btn_discount.pack(fill="x", pady=(0, 2))
+        ctk.CTkLabel(actions_frame, text="Atalho: [F3]", font=theme.font_body(11), text_color=theme.TEXT_MUTED).pack(pady=(0, 15))
 
-        btn_clear = ctk.CTkButton(actions_frame, text="[ESC] LIMPAR VENDA", command=self.clear_sale, height=50, **theme.btn_danger(font=theme.font_bold(16)))
-        btn_clear.pack(fill="x", pady=5)
+        btn_clear = ctk.CTkButton(actions_frame, text="LIMPAR VENDA", command=self.clear_sale, height=45, **theme.btn_danger(font=theme.font_bold(14)))
+        btn_clear.pack(fill="x", pady=(0, 2))
+        ctk.CTkLabel(actions_frame, text="Atalho: [ESC]", font=theme.font_body(11), text_color=theme.TEXT_MUTED).pack(pady=(0, 15))
 
-        total_frame = ctk.CTkFrame(right_panel, fg_color="#111111", corner_radius=10)
-        total_frame.pack(side="bottom", fill="both", expand=True, padx=10, pady=10)
+        # Painel do Total em destaque na parte inferior
+        total_frame = ctk.CTkFrame(right_panel, fg_color="#0a0a0a", corner_radius=12, border_width=1, border_color=theme.SECONDARY)
+        total_frame.pack(side="bottom", fill="x", padx=20, pady=20)
 
-        self.total_lbl = ctk.CTkLabel(total_frame, text="TOTAL:\nR$ 0.00", font=("Poppins", 48, "bold"), text_color="#00ff00", justify="center")
-        self.total_lbl.pack(expand=True)
+        ctk.CTkLabel(total_frame, text="TOTAL DA VENDA", font=theme.font_bold(14), text_color=theme.TEXT_MUTED).pack(pady=(20, 0))
+        self.total_lbl = ctk.CTkLabel(total_frame, text="R$ 0,00", font=("Poppins", 48, "bold"), text_color=theme.SUCCESS, justify="center")
+        self.total_lbl.pack(expand=True, pady=(0, 20))
 
     def bind_shortcuts(self):
         self.app_window.bind("<F2>", self.finalize_sale)
@@ -509,7 +505,7 @@ class PDVView(ctk.CTkFrame):
             if "*" in code:
                 parts = code.split("*", 1)
                 try:
-                    qtd = float(parts[0])
+                    qtd = float(parts[0].replace(",", "."))
                     code = parts[1]
                 except ValueError:
                     pass
@@ -543,9 +539,8 @@ class PDVView(ctk.CTkFrame):
         self.refresh_table(highlight_idx=target_idx)
 
     def apply_item_discount(self, event=None):
-        selected = self.table.selection()
-        if not selected: return
-        idx = int(selected[0])
+        if not hasattr(self, 'selected_idx'): return
+        idx = self.selected_idx
         if 0 <= idx < len(self.cart):
             item = self.cart[idx]
             item_total = item['quantidade'] * item['preco_unitario']
@@ -564,54 +559,80 @@ class PDVView(ctk.CTkFrame):
                 self.refresh_table(highlight_idx=idx)
 
     def refresh_table(self, highlight_idx=None):
-        for item in self.table.get_children():
-            self.table.delete(item)
+        for widget in self.cart_scroll.winfo_children():
+            widget.destroy()
+            
         total = 0.0
+        self._cart_cards = []
         for idx, item in enumerate(self.cart):
             subtotal = (item['quantidade'] * item['preco_unitario']) - item.get('desconto_item', 0.0)
             total += subtotal
-
-            tags = ("normal_row",)
-            if idx == highlight_idx:
-                tags = ("last_added",)
-
-            self.table.insert("", "end", iid=str(idx), values=(
-                item['product'].nome, 
-                f"{item['quantidade']:.3f}".rstrip('0').rstrip('.'), 
-                f"R$ {item['preco_unitario']:.2f}", 
-                f"R$ {item.get('desconto_item', 0.0):.2f}",
-                f"R$ {subtotal:.2f}"
-            ), tags=tags)
-
-        children = self.table.get_children()
-        if children:
-            if highlight_idx is not None and highlight_idx < len(children):
-                self.table.see(children[highlight_idx])
-            else:
-                self.table.selection_set(children[-1])
-                self.table.see(children[-1])
-
+            
+            is_highlighted = (idx == highlight_idx)
+            bg_color = theme.PRIMARY if is_highlighted else theme.CARD_ALT
+            text_color = theme.PRIMARY_FOREGROUND if is_highlighted else theme.TEXT
+            
+            card = ctk.CTkFrame(self.cart_scroll, fg_color=bg_color, corner_radius=8)
+            card.pack(fill="x", pady=4, padx=5)
+            self._cart_cards.append(card)
+            
+            # Left info
+            info = ctk.CTkFrame(card, fg_color="transparent")
+            info.pack(side="left", fill="both", expand=True, padx=10, pady=10)
+            
+            ctk.CTkLabel(info, text=item['product'].nome, font=theme.font_bold(16), text_color=text_color, anchor="w").pack(fill="x")
+            
+            det_text = f"Qtd: {item['quantidade']:.3f}".rstrip('0').rstrip('.') + f"  x  Unit: R$ {item['preco_unitario']:.2f}"
+            if item.get('desconto_item', 0.0) > 0:
+                det_text += f"  |  Desc: R$ {item['desconto_item']:.2f}"
+            ctk.CTkLabel(info, text=det_text, font=theme.font_body(14), text_color=text_color if is_highlighted else theme.TEXT_MUTED, anchor="w").pack(fill="x", pady=(2,0))
+            
+            # Right total
+            ctk.CTkLabel(card, text=f"R$ {subtotal:.2f}", font=("Poppins", 18, "bold"), text_color=text_color).pack(side="right", padx=15)
+            
+            # Bindings for selection
+            for w in [card, info] + info.winfo_children() + [child for child in card.winfo_children()]:
+                w.bind("<Button-1>", lambda e, i=idx: self.select_item(i))
+                
+        # Update Total
         current_text = self.total_lbl.cget("text")
-        new_text = f"TOTAL:\nR$ {total:.2f}"
+        new_text = f"R$ {total:.2f}"
         if current_text != new_text:
             self.total_lbl.configure(text=new_text, text_color="#ffffff")
-            self.after(300, lambda: self.total_lbl.configure(text_color="#00ff00"))
+            self.after(300, lambda: self.total_lbl.configure(text_color=theme.SUCCESS))
         else:
             self.total_lbl.configure(text=new_text)
-
-        if highlight_idx is not None:
-            self.after(1500, lambda: self.remove_highlight(str(highlight_idx)))
             
-    def remove_highlight(self, iid):
-        if iid in self.table.get_children():
-            self.table.item(iid, tags=("normal_row",))
+        if highlight_idx is not None:
+            self.after(1500, lambda: self.remove_highlight(highlight_idx))
+            
+    def select_item(self, idx):
+        self.selected_idx = idx
+        for i, card in enumerate(self._cart_cards):
+            if i == idx:
+                card.configure(border_width=2, border_color=theme.PRIMARY)
+            else:
+                card.configure(border_width=0)
+    def remove_highlight(self, idx):
+        if hasattr(self, '_cart_cards') and 0 <= idx < len(self._cart_cards):
+            card = self._cart_cards[idx]
+            if card.winfo_exists():
+                card.configure(fg_color=theme.CARD_ALT)
+                for child in card.winfo_children():
+                    if child.winfo_class() == "CTkFrame":
+                        for c in child.winfo_children():
+                            if hasattr(c, "configure"): c.configure(text_color=theme.TEXT)
+                    elif hasattr(child, "configure"):
+                        child.configure(text_color=theme.TEXT)
 
     def remove_selected_item(self, event=None):
-        selected = self.table.selection()
-        if not selected: return
-        idx = int(selected[0])
+        if self.focus_get() == self.scanner.entry:
+            return
+        if not hasattr(self, 'selected_idx'): return
+        idx = self.selected_idx
         if 0 <= idx < len(self.cart):
             del self.cart[idx]
+            self.selected_idx = -1
             self.refresh_table()
 
     def move_selection_up(self, event=None):
@@ -621,16 +642,13 @@ class PDVView(ctk.CTkFrame):
         self._move_selection(1)
 
     def _move_selection(self, delta):
-        children = self.table.get_children()
-        if not children: return
-        selected = self.table.selection()
-        if not selected:
-            idx = 0 if delta > 0 else len(children) - 1
+        if not self.cart: return
+        if not hasattr(self, 'selected_idx') or self.selected_idx < 0:
+            idx = 0 if delta > 0 else len(self.cart) - 1
         else:
-            idx = children.index(selected[0]) + delta
-            idx = max(0, min(idx, len(children) - 1))
-        self.table.selection_set(children[idx])
-        self.table.see(children[idx])
+            idx = self.selected_idx + delta
+            idx = max(0, min(idx, len(self.cart) - 1))
+        self.select_item(idx)
 
     def finalize_sale(self, event=None):
         if not self.cart: return
@@ -640,7 +658,7 @@ class PDVView(ctk.CTkFrame):
         self.scanner.keep_focus_active = False  # Pausa a busca de foco
 
         def on_success():
-            self.clear_sale()
+            self.clear_sale(force=True)
 
         total = sum((i['quantidade'] * i['preco_unitario']) - i.get('desconto_item', 0.0) for i in self.cart)
         modal = PaymentModal(self.winfo_toplevel(), self.cart, total, on_success)
@@ -653,6 +671,9 @@ class PDVView(ctk.CTkFrame):
             original_destroy()
         modal.destroy = custom_destroy
             
-    def clear_sale(self, event=None):
+    def clear_sale(self, event=None, force=False):
+        if not force and self.cart:
+            if not messagebox.askyesno("Limpar Venda", "Tem certeza que deseja limpar a venda atual?"):
+                return
         self.cart = []
         self.refresh_table()
