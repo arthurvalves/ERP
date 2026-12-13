@@ -13,28 +13,38 @@ class PrinterView(ctk.CTkFrame):
         from erp_frontend.components import ui
         
         self.header = ui.PageHeader(self, title="Impressora", subtitle="Configuração de Impressora Térmica (80mm)")
-        self.header.pack(fill="x", padx=20, pady=(20, 10))
-        
+        self.header.pack(fill="x", padx=theme.SP_6, pady=(theme.SP_5, theme.SP_4))
+
         self.card = ui.Card(self)
-        self.card.pack(fill="both", expand=True, padx=20, pady=10)
-        
-        ctk.CTkLabel(self.card, text="Selecione a Impressora Padrão do PDV:", font=theme.font_heading(16), text_color=theme.TEXT).pack(anchor="w", padx=20, pady=(20, 10))
-        
+        self.card.pack(fill="both", expand=True, padx=theme.SP_6, pady=(0, theme.SP_6))
+
+        ctk.CTkLabel(self.card, text="Selecione a Impressora Padrão do PDV:", font=theme.font_heading(16), text_color=theme.TEXT).pack(anchor="w", padx=theme.SP_5, pady=(theme.SP_5, theme.SP_3))
+
         printers = get_available_printers()
         current_printer = get_default_printer()
         if current_printer not in printers:
             printers.append(current_printer)
 
         self.printer_var = ctk.StringVar(value=current_printer)
-        self.dropdown = ctk.CTkOptionMenu(self.card, values=printers, variable=self.printer_var, font=theme.font_body(14), height=40, width=400,
-                                           fg_color=theme.INPUT_BG, button_color=theme.SECONDARY, button_hover_color=theme.PRIMARY)
-        self.dropdown.pack(anchor="w", padx=20, pady=10)
+        self.dropdown = ctk.CTkOptionMenu(
+            self.card,
+            values=printers,
+            variable=self.printer_var,
+            font=theme.font_body(14),
+            height=40,
+            width=400,
+            corner_radius=theme.RADIUS,
+            fg_color=theme.INPUT_BG,
+            button_color=theme.SECONDARY,
+            button_hover_color=theme.PRIMARY,
+        )
+        self.dropdown.pack(anchor="w", padx=theme.SP_5, pady=theme.SP_2)
 
         f_btns = ctk.CTkFrame(self.card, fg_color="transparent")
-        f_btns.pack(anchor="w", padx=20, pady=30)
+        f_btns.pack(anchor="w", padx=theme.SP_5, pady=theme.SP_6)
 
         btn_save = ctk.CTkButton(f_btns, text="Definir Padrão", height=40, command=self.save_printer, **theme.btn_success())
-        btn_save.pack(side="left", padx=(0, 10))
+        btn_save.pack(side="left", padx=(0, theme.SP_3))
 
         btn_test = ctk.CTkButton(f_btns, text="Testar Impressão", height=40, command=self.test_print, **theme.btn_primary())
         btn_test.pack(side="left")

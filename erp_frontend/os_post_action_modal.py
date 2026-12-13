@@ -30,23 +30,33 @@ class OSPostActionModal(ctk.CTkToplevel):
         ui_effects.fade_out_and_destroy(self)
 
     def setup_ui(self):
-        lbl = ctk.CTkLabel(self, text="✅ OS Salva com Sucesso!", font=theme.font_heading(20), text_color=theme.SUCCESS)
-        lbl.pack(pady=(20, 10))
+        from erp_frontend.components import ui
 
-        ctk.CTkLabel(self, text="Escolha uma ação para este documento:", font=theme.font_body(14), text_color=theme.TEXT_MUTED).pack(pady=(0, 20))
+        card = ui.Card(self)
+        card.pack(fill="both", expand=True, padx=theme.SP_5, pady=theme.SP_5)
 
-        btn_pdf = ctk.CTkButton(self, text="📄 Gerar PDF (A4)", height=45, command=self.generate_pdf, **theme.btn_primary())
-        btn_pdf.pack(fill="x", padx=40, pady=5)
+        lbl = ctk.CTkLabel(card, text="✅ OS Salva com Sucesso!", font=theme.font_heading(20), text_color=theme.SUCCESS)
+        lbl.pack(pady=(theme.SP_5, theme.SP_2))
 
-        btn_wpp = ctk.CTkButton(self, text="📲 Enviar via WhatsApp", height=45, command=self.send_whatsapp, **theme.btn_success())
-        btn_wpp.pack(fill="x", padx=40, pady=5)
+        ctk.CTkLabel(card, text="Escolha uma ação para este documento:", font=theme.font_body(14), text_color=theme.TEXT_MUTED).pack(pady=(0, theme.SP_5))
 
-        btn_print = ctk.CTkButton(self, text="🖨️ Imprimir OS (80mm)", height=45, command=self.print_80mm,
-                                   **theme.btn_secondary(fg_color=theme.INFO, hover_color="#2563eb", text_color="#ffffff"))
-        btn_print.pack(fill="x", padx=40, pady=5)
+        btn_pdf = ctk.CTkButton(card, text="📄 Gerar PDF (A4)", height=44, command=self.generate_pdf, **theme.btn_primary())
+        btn_pdf.pack(fill="x", padx=theme.SP_6, pady=theme.SP_1)
 
-        btn_close = ctk.CTkButton(self, text="❌ Fechar", height=45, command=self._close, **theme.btn_danger())
-        btn_close.pack(fill="x", padx=40, pady=(20, 10))
+        btn_wpp = ctk.CTkButton(card, text="📲 Enviar via WhatsApp", height=44, command=self.send_whatsapp, **theme.btn_success())
+        btn_wpp.pack(fill="x", padx=theme.SP_6, pady=theme.SP_1)
+
+        btn_print = ctk.CTkButton(
+            card,
+            text="🖨️ Imprimir OS (80mm)",
+            height=44,
+            command=self.print_80mm,
+            **theme.btn_secondary(fg_color=theme.INFO, hover_color=theme.BADGE_INFO_BG, text_color=theme.TEXT),
+        )
+        btn_print.pack(fill="x", padx=theme.SP_6, pady=theme.SP_1)
+
+        btn_close = ctk.CTkButton(card, text="❌ Fechar", height=44, command=self._close, **theme.btn_danger())
+        btn_close.pack(fill="x", padx=theme.SP_6, pady=(theme.SP_5, theme.SP_4))
 
     def generate_pdf(self):
         filepath = filedialog.asksaveasfilename(defaultextension=".pdf", filetypes=[("PDF", "*.pdf")], initialfile=f"OS_{self.os_data.get('id', 0):05d}.pdf")

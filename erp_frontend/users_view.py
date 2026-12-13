@@ -16,20 +16,20 @@ class UsersView(ctk.CTkFrame):
         from erp_frontend.components import ui
         
         header = ui.PageHeader(self, title="Usuários", subtitle="Gerencie acessos e comissões da equipe")
-        header.pack(fill="x", padx=20, pady=(20, 10))
+        header.pack(fill="x", padx=theme.SP_6, pady=(theme.SP_5, theme.SP_4))
 
-        btn_new = ctk.CTkButton(header.actions_frame, text="Novo Usuário", command=self.new_user, **theme.btn_primary())
+        btn_new = ctk.CTkButton(header.actions_frame, text="Novo Usuário", command=self.new_user, height=38, **theme.btn_primary())
         btn_new.pack(side="left")
 
         card = ui.Card(self)
-        card.pack(fill="both", expand=True, padx=20, pady=10)
-        
+        card.pack(fill="both", expand=True, padx=theme.SP_6, pady=(0, theme.SP_6))
+
         search_frame = ctk.CTkFrame(card, fg_color="transparent")
-        search_frame.pack(fill="x", padx=15, pady=15)
-        
+        search_frame.pack(fill="x", padx=theme.SP_5, pady=(theme.SP_4, theme.SP_3))
+
         self.search_entry = ui.SearchEntry(search_frame, on_search=lambda v: self.load_data(), placeholder_text="Buscar por nome de usuário...")
         self.search_entry.pack(side="left", fill="x", expand=True)
-        
+
         self.empty_state = ui.EmptyState(card, icon="user", title="Nenhum usuário encontrado")
 
         columns = ("ID", "NOME DE USUÁRIO", "PERFIL", "COMISSÃO PADRÃO")
@@ -39,7 +39,7 @@ class UsersView(ctk.CTkFrame):
         self.table.column("PERFIL", width=150, anchor="w")
         self.table.column("COMISSÃO PADRÃO", width=150)
 
-        self.table.pack(fill="both", expand=True, padx=15, pady=(0, 15))
+        self.table.pack(fill="both", expand=True, padx=theme.SP_5, pady=(0, theme.SP_5))
         self.table.bind("<Double-1>", self.edit_user)
 
     def load_data(self):

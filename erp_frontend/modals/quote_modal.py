@@ -26,12 +26,11 @@ class QuoteModal(ctk.CTkToplevel):
         self._setup_ui()
         self.load_data()
         self.bind("<Escape>", lambda e: self.close())
-        self.after(10, self._show_window)
+        self._show_window()
 
     def _show_window(self):
         from erp_frontend.components import ui_effects
-        ui_effects.center_window(self, *theme.get_responsive_modal_size(self, "XL"))
-        ui_effects.fade_in(self)
+        ui_effects.show_modal(self, *theme.get_responsive_modal_size(self, "XL"))
         
     def close(self):
         from erp_frontend.components import ui_effects
@@ -73,21 +72,21 @@ class QuoteModal(ctk.CTkToplevel):
         self.btn_edit_vehicle = ctk.CTkButton(f_header, text="EDITAR", command=self.edit_vehicle, state="disabled", **theme.btn_secondary(font=theme.font_bold(12)))
         self.btn_edit_vehicle.pack(side="left", padx=10)
 
-        f_add = ctk.CTkFrame(self.frame, fg_color=theme.CARD_ALT, corner_radius=theme.RADIUS)
-        f_add.pack(fill="x", padx=15, pady=10, ipady=5)
+        f_add = ctk.CTkFrame(self.frame, fg_color=theme.CARD_ALT, corner_radius=theme.RADIUS, border_width=1, border_color=theme.BORDER_SUBTLE)
+        f_add.pack(fill="x", padx=15, pady=10, ipady=6)
 
         ctk.CTkLabel(f_add, text="Inserir Peça/Serviço (SKU/Cód):", font=theme.font_bold(12), text_color=theme.TEXT_MUTED).pack(side="left", padx=10)
-        self.ent_code = ctk.CTkEntry(f_add, height=35, placeholder_text="SKU ou Cód. Barras", width=250, font=theme.font_body(14), fg_color=theme.INPUT_BG, border_color=theme.SECONDARY)
+        self.ent_code = ctk.CTkEntry(f_add, placeholder_text="SKU ou Cód. Barras", width=250, **theme.entry_kwargs(height=36))
         self.ent_code.pack(side="left", padx=5)
         self.ent_code.bind("<Return>", lambda e: self.add_item())
 
         ctk.CTkLabel(f_add, text="Qtd:", font=theme.font_bold(12), text_color=theme.TEXT_MUTED).pack(side="left", padx=5)
-        self.ent_qtd = ctk.CTkEntry(f_add, height=35, width=60, font=theme.font_body(14), fg_color=theme.INPUT_BG, border_color=theme.SECONDARY)
+        self.ent_qtd = ctk.CTkEntry(f_add, width=65, **theme.entry_kwargs(height=36))
         self.ent_qtd.insert(0, "1")
         self.ent_qtd.pack(side="left", padx=5)
         self.ent_qtd.bind("<Return>", lambda e: self.add_item())
 
-        btn_add = ctk.CTkButton(f_add, height=35, text="ADICIONAR", command=self.add_item, **theme.btn_secondary())
+        btn_add = ctk.CTkButton(f_add, height=36, text="ADICIONAR", command=self.add_item, **theme.btn_secondary())
         btn_add.pack(side="left", padx=10)
 
         columns = ("TIPO", "CÓDIGO", "NOME", "QTD", "UNIT", "TOTAL")

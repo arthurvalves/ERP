@@ -29,205 +29,403 @@ class OSModal(ctk.CTkToplevel):
         self.load_data()
         self.bind("<Escape>", lambda e: self._close())
         self.protocol("WM_DELETE_WINDOW", self._close)
-        self.after(10, self._show_window)
+        self._show_window()
         
     def _show_window(self):
-        ui_effects.center_window(self, *theme.get_responsive_modal_size(self, "XL"))
-        ui_effects.fade_in(self)
+        ui_effects.show_modal(self, *theme.get_responsive_modal_size(self, "XL"))
 
     def _close(self):
         ui_effects.fade_out_and_destroy(self)
 
     def setup_ui(self):
         from erp_frontend.components import ui
-        
-        self.frame = ctk.CTkFrame(self, fg_color=theme.BG)
-        self.frame.pack(fill="both", expand=True, padx=20, pady=20)
-        
-        # Warranty Warning (Discreta no topo)
-        self.f_warranty_warning = ctk.CTkFrame(self.frame, fg_color=theme.PRIMARY, corner_radius=theme.RADIUS, height=30)
-        self.lbl_warranty = ctk.CTkLabel(self.f_warranty_warning, text="ℹ️ Veículo possui itens em garantia ativa.", font=theme.font_bold(12), text_color=theme.PRIMARY_FOREGROUND)
-        self.lbl_warranty.pack(pady=5)
-        # Escondido por padrão, mas se mostrar, vamos dar pack antes do layout
-        
-        # Layout em 2 colunas
-        self.col_left = ctk.CTkFrame(self.frame, fg_color="transparent")
-        self.col_left.pack(side="left", fill="both", expand=True, padx=(0, 10))
-        
-        self.col_right = ui.Card(self.frame)
-        self.col_right.configure(width=320)
+
+        self.frame = ctk.CTkFrame(self, fg_color=theme.BG, corner_radius=0)
+        self.frame.pack(fill="both", expand=True, padx=theme.SP_5, pady=theme.SP_5)
+
+        # Warranty Warning (Discreta no topo, acima das duas colunas)
+        self.f_warranty_warning = ctk.CTkFrame(
+            self.frame,
+            fg_color=theme.BADGE_WARNING_BG,
+            border_color=theme.PRIMARY,
+            border_width=1,
+            corner_radius=theme.RADIUS,
+            height=34,
+        )
+        self.lbl_warranty = ctk.CTkLabel(
+            self.f_warranty_warning,
+            text="ℹ️ Veículo possui itens em garantia ativa.",
+            font=theme.font_bold(12),
+            text_color=theme.PRIMARY,
+        )
+        self.lbl_warranty.pack(padx=theme.SP_3, pady=6)
+
+        # Container principal de 2 colunas
+        self.body_frame = ctk.CTkFrame(self.frame, fg_color="transparent", corner_radius=0)
+        self.body_frame.pack(fill="both", expand=True)
+
+        self.col_left = ctk.CTkFrame(self.body_frame, fg_color="transparent", corner_radius=0)
+        self.col_left.pack(side="left", fill="both", expand=True, padx=(0, theme.SP_4))
+
+        self.col_right = ui.Card(self.body_frame, width=310)
         self.col_right.pack_propagate(False)
         self.col_right.pack(side="right", fill="y")
-        
+
         # === ESQUERDA ===
-        
-        # Bloco Superior Esquerdo: Placa + Cliente/Veículo
-        f_top_left = ctk.CTkFrame(self.col_left, fg_color="transparent")
-        f_top_left.pack(fill="x", pady=(0, 10))
-        
+
+        # Bloco Superior Esquerdo: Placa Mercosul + Cliente/Veículo + Ações compactas
+        f_top_left = ctk.CTkFrame(self.col_left, fg_color="transparent", corner_radius=0)
+        f_top_left.pack(fill="x", pady=(0, theme.SP_3))
+
         # Placa (Mercosul style)
-        f_placa_box = ctk.CTkFrame(f_top_left, fg_color="#FFFFFF", border_color="#000000", border_width=1, corner_radius=6, width=160, height=60)
+        f_placa_box = ctk.CTkFrame(
+            f_top_left,
+            fg_color="#FFFFFF",
+            border_color="#000000",
+            border_width=1,
+            corner_radius=10,
+            width=180,
+            height=74,
+        )
         f_placa_box.pack_propagate(False)
-        f_placa_box.pack(side="left", padx=(0, 15))
-        
-        placa_top = ctk.CTkFrame(f_placa_box, fg_color="#003399", height=15, corner_radius=0)
-        placa_top.pack(fill="x", side="top")
-        ctk.CTkLabel(placa_top, text="MERCOSUL", text_color="#FFFFFF", font=("Arial", 8, "bold"), height=15).pack()
-        
-        self.ent_placa = ctk.CTkEntry(f_placa_box, font=theme.font_title(24), fg_color="transparent", border_width=0, 
-                                      text_color="#000000", justify="center")
-        self.ent_placa.pack(fill="both", expand=True, pady=(2, 0))
+        f_placa_box.pack(side="left", padx=(0, theme.SP_4))
+
+        placa_top = ctk.CTkFrame(f_placa_box, fg_color="#003399", height=18, corner_radius=4)
+        placa_top.pack(fill="x", side="top", padx=1, pady=(1, 0))
+        placa_top.pack_propagate(False)
+        ctk.CTkLabel(
+            placa_top,
+            text="MERCOSUL",
+            text_color="#FFFFFF",
+            font=(theme.FONT_FAMILY, 8, "bold"),
+        ).pack(expand=True)
+
+        self.ent_placa = ctk.CTkEntry(
+            f_placa_box,
+            font=theme.font_title(22),
+            fg_color="transparent",
+            border_width=0,
+            text_color="#000000",
+            placeholder_text="AAA0A00",
+            placeholder_text_color=theme.TEXT_MUTED,
+            justify="center",
+        )
+        self.ent_placa.pack(fill="both", expand=True, padx=4, pady=(0, 2))
         self.ent_placa.bind("<Return>", self.search_vehicle_by_plate)
-        
-        f_cliente_info = ctk.CTkFrame(f_top_left, fg_color="transparent")
+
+        f_cliente_info = ctk.CTkFrame(f_top_left, fg_color="transparent", corner_radius=0)
         f_cliente_info.pack(side="left", fill="both", expand=True)
-        
-        self.lbl_customer_info = ctk.CTkLabel(f_cliente_info, text="Cliente: --", font=theme.font_bold(16), text_color=theme.TEXT, anchor="w")
+
+        self.lbl_customer_info = ctk.CTkLabel(
+            f_cliente_info,
+            text="Cliente: --",
+            font=theme.font_bold(16),
+            text_color=theme.TEXT,
+            anchor="w",
+        )
         self.lbl_customer_info.pack(fill="x")
-        
-        self.lbl_vehicle_info = ctk.CTkLabel(f_cliente_info, text="Veículo: --", font=theme.font_body(14), text_color=theme.TEXT_MUTED, anchor="w")
+
+        self.lbl_vehicle_info = ctk.CTkLabel(
+            f_cliente_info,
+            text="Veículo: --",
+            font=theme.font_body(13),
+            text_color=theme.TEXT_MUTED,
+            anchor="w",
+        )
         self.lbl_vehicle_info.pack(fill="x", pady=(2, 0))
-        
-        # Botões de edição
-        f_edit_btns = ctk.CTkFrame(f_cliente_info, fg_color="transparent")
-        f_edit_btns.pack(fill="x", pady=(8, 0))
-        
-        self.btn_edit_vehicle = ctk.CTkButton(f_edit_btns, text="Editar Veículo", command=self.edit_vehicle, state="disabled", height=32, **theme.btn_secondary())
-        self.btn_edit_vehicle.pack(side="left", padx=(0, 5))
-        
-        self.btn_checklist = ctk.CTkButton(f_edit_btns, text="📋 Checklist", command=self.open_checklist, state="disabled", height=32, **theme.btn_outline())
-        self.btn_checklist.pack(side="left")
-        
-        # Relato e Agendamento em Grid
-        f_mid_left = ctk.CTkFrame(self.col_left, fg_color="transparent")
-        f_mid_left.pack(fill="x", pady=(10, 10))
-        
-        # Agendamento
-        f_sched = ui.Card(f_mid_left)
-        f_sched.pack(fill="x", pady=(0, 10))
-        
-        sched_top = ctk.CTkFrame(f_sched, fg_color="transparent")
-        sched_top.pack(fill="x", padx=15, pady=(10, 5))
-        
-        ctk.CTkLabel(sched_top, text="📅 Agendamento", font=theme.font_bold(13), text_color=theme.TEXT).pack(side="left")
-        
-        sched_inputs = ctk.CTkFrame(f_sched, fg_color="transparent")
-        sched_inputs.pack(fill="x", padx=15, pady=(0, 10))
-        
-        ctk.CTkLabel(sched_inputs, text="Data:", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(side="left", padx=(0, 5))
-        self.ent_schedule_date = ctk.CTkEntry(sched_inputs, placeholder_text="DD/MM/AAAA", width=110, **theme.entry_kwargs())
-        self.ent_schedule_date.pack(side="left")
-        
-        ctk.CTkLabel(sched_inputs, text="Hora:", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(side="left", padx=(15, 5))
-        self.ent_schedule_time = ctk.CTkEntry(sched_inputs, placeholder_text="HH:MM", width=70, **theme.entry_kwargs())
-        self.ent_schedule_time.pack(side="left")
-        
-        ctk.CTkLabel(sched_inputs, text="OBD2:", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(side="left", padx=(15, 5))
-        self.ent_obd2 = ctk.CTkEntry(sched_inputs, placeholder_text="Cód. Falha", width=90, **theme.entry_kwargs())
-        self.ent_obd2.pack(side="left")
-        
-        # Relato
-        ctk.CTkLabel(f_mid_left, text="📝 Relato do Cliente / Serviço:", font=theme.font_bold(13), text_color=theme.TEXT).pack(anchor="w")
-        self.txt_desc = ctk.CTkTextbox(f_mid_left, height=60, font=theme.font_body(14), fg_color=theme.INPUT_BG, border_color=theme.SECONDARY, border_width=1)
-        self.txt_desc.pack(fill="x", pady=(5, 0))
-        
-        # Inserir Itens
-        f_add = ctk.CTkFrame(self.col_left, fg_color=theme.CARD_ALT, corner_radius=theme.RADIUS)
-        f_add.pack(fill="x", pady=(0, 10), ipady=5)
-        
-        f_add_top = ctk.CTkFrame(f_add, fg_color="transparent")
-        f_add_top.pack(fill="x", padx=15, pady=(10, 5))
-        
-        self.ent_code = ctk.CTkEntry(f_add_top, placeholder_text="Busque SKU ou Nome", width=220, **theme.entry_kwargs())
-        self.ent_code.pack(side="left", padx=(0, 5))
-        self.ent_code.bind("<Return>", lambda e: self.add_item())
-        
-        self.ent_qtd = ctk.CTkEntry(f_add_top, width=50, justify="center", **theme.entry_kwargs())
-        self.ent_qtd.insert(0, "1")
-        self.ent_qtd.pack(side="left", padx=(0, 5))
-        self.ent_qtd.bind("<Return>", lambda e: self.add_item())
-        
-        btn_add = ctk.CTkButton(f_add_top, text="Inserir", command=self.add_item, height=35, width=80, **theme.btn_primary())
-        btn_add.pack(side="left", padx=(0, 15))
-        
-        btn_catalogo = ctk.CTkButton(f_add_top, text="📖 Catálogo", height=35, width=100, command=self.open_catalogo, **theme.btn_secondary())
-        btn_catalogo.pack(side="right")
-        
-        f_add_bot = ctk.CTkFrame(f_add, fg_color="transparent")
-        f_add_bot.pack(fill="x", padx=15, pady=(0, 10))
-        
-        ctk.CTkLabel(f_add_bot, text="Técnico:", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(side="left", padx=(0, 5))
-        technician_names = [tech['username'] for tech in self.technicians]
-        self.cb_technician = ctk.CTkOptionMenu(f_add_bot, values=technician_names, width=140, height=32,
-                                                fg_color=theme.INPUT_BG, button_color=theme.SECONDARY, button_hover_color=theme.PRIMARY)
-        if technician_names: self.cb_technician.set(technician_names[0])
-        self.cb_technician.pack(side="left")
-        
+
+        # Ações secundárias compactas em pílula
+        f_edit_btns = ctk.CTkFrame(f_cliente_info, fg_color="transparent", corner_radius=0)
+        f_edit_btns.pack(fill="x", pady=(theme.SP_2, 0))
+
+        self.btn_edit_vehicle = ctk.CTkButton(
+            f_edit_btns,
+            text="Editar Veículo",
+            command=self.edit_vehicle,
+            state="disabled",
+            height=30,
+            **theme.btn_secondary(font=theme.font_bold(12)),
+        )
+        self.btn_edit_vehicle.pack(side="left", padx=(0, theme.SP_2))
+
+        self.btn_checklist = ctk.CTkButton(
+            f_edit_btns,
+            text="Checklist",
+            command=self.open_checklist,
+            state="disabled",
+            height=30,
+            **theme.btn_outline(font=theme.font_bold(12)),
+        )
+        self.btn_checklist.pack(side="left", padx=(0, theme.SP_2))
+
         self.custom_commission = None
-        self.btn_commission = ctk.CTkButton(f_add_bot, text="Comissão %", width=90, height=32, command=self.set_custom_commission, **theme.btn_ghost())
-        self.btn_commission.pack(side="left", padx=(5, 0))
-        
-        # Tabela de itens
+        self.btn_commission = ctk.CTkButton(
+            f_edit_btns,
+            text="Comissão %",
+            height=30,
+            command=self.set_custom_commission,
+            **theme.btn_outline(font=theme.font_bold(12)),
+        )
+        self.btn_commission.pack(side="left")
+
+        # Relato do Cliente
+        f_relato = ctk.CTkFrame(self.col_left, fg_color="transparent", corner_radius=0)
+        f_relato.pack(fill="x", pady=(0, theme.SP_3))
+
+        ctk.CTkLabel(
+            f_relato,
+            text="Relato do cliente / serviço",
+            font=theme.font_body(12),
+            text_color=theme.TEXT_MUTED,
+        ).pack(anchor="w", pady=(0, theme.SP_1))
+
+        self.txt_desc = ctk.CTkTextbox(
+            f_relato,
+            height=64,
+            font=theme.font_body(13),
+            fg_color=theme.CARD_ALT,
+            border_color=theme.BORDER_SUBTLE,
+            border_width=1,
+            corner_radius=theme.RADIUS,
+            text_color=theme.TEXT,
+        )
+        self.txt_desc.pack(fill="x")
+
+        # Barra arredondada de inserção de itens
+        f_add = ui.Card(self.col_left)
+        f_add.pack(fill="x", pady=(0, theme.SP_3))
+
+        f_add_row = ctk.CTkFrame(f_add, fg_color="transparent", corner_radius=0)
+        f_add_row.pack(fill="x", padx=theme.SP_3, pady=theme.SP_3)
+
+        self.ent_code = ctk.CTkEntry(
+            f_add_row,
+            placeholder_text="Busque SKU ou nome",
+            **theme.entry_kwargs(fg_color=theme.CARD_ALT, border_color=theme.BORDER_SUBTLE),
+        )
+        self.ent_code.pack(side="left", fill="x", expand=True, padx=(0, theme.SP_2))
+        self.ent_code.bind("<Return>", lambda e: self.add_item())
+
+        self.ent_qtd = ctk.CTkEntry(
+            f_add_row,
+            width=54,
+            justify="center",
+            **theme.entry_kwargs(fg_color=theme.CARD_ALT, border_color=theme.BORDER_SUBTLE),
+        )
+        self.ent_qtd.insert(0, "1")
+        self.ent_qtd.pack(side="left", padx=(0, theme.SP_2))
+        self.ent_qtd.bind("<Return>", lambda e: self.add_item())
+
+        technician_names = [tech['username'] for tech in self.technicians]
+        self.cb_technician = ctk.CTkOptionMenu(
+            f_add_row,
+            values=technician_names if technician_names else ["--"],
+            width=130,
+            height=40,
+            corner_radius=theme.RADIUS,
+            fg_color=theme.CARD_ALT,
+            button_color=theme.SECONDARY,
+            button_hover_color=theme.PRIMARY,
+            text_color=theme.TEXT,
+            font=theme.font_body(13),
+        )
+        if technician_names:
+            self.cb_technician.set(technician_names[0])
+        self.cb_technician.pack(side="left", padx=(0, theme.SP_2))
+
+        btn_add = ctk.CTkButton(
+            f_add_row,
+            text="Inserir",
+            command=self.add_item,
+            height=40,
+            width=88,
+            **theme.btn_primary(),
+        )
+        btn_add.pack(side="left", padx=(0, theme.SP_2))
+
+        btn_catalogo = ctk.CTkButton(
+            f_add_row,
+            text="Catálogo",
+            height=40,
+            width=102,
+            command=self.open_catalogo,
+            **theme.btn_secondary(),
+        )
+        btn_catalogo.pack(side="left")
+
+        # Card arredondado com a tabela de itens
+        items_card = ui.Card(self.col_left)
+        items_card.pack(fill="both", expand=True)
+
+        table_wrap = ctk.CTkFrame(items_card, fg_color="transparent", corner_radius=0)
+        table_wrap.pack(fill="both", expand=True, padx=theme.SP_3, pady=theme.SP_3)
+
         columns = ("TIPO", "CÓDIGO", "NOME", "TÉCNICO", "QTD", "UNIT", "TOTAL")
-        self.table = TableComponent(self.col_left, columns)
-        self.table.column("TIPO", width=90)
-        self.table.column("CÓDIGO", width=100)
-        self.table.column("NOME", width=250, anchor="w")
+        self.table = TableComponent(table_wrap, columns)
+        self.table.column("TIPO", width=95)
+        self.table.column("CÓDIGO", width=95)
+        self.table.column("NOME", width=240, anchor="w")
         self.table.column("TÉCNICO", width=100, anchor="w")
-        self.table.column("QTD", width=50)
-        self.table.column("UNIT", width=80)
-        self.table.column("TOTAL", width=80)
+        self.table.column("QTD", width=55)
+        self.table.column("UNIT", width=85)
+        self.table.column("TOTAL", width=90)
 
         self.table.tag_configure("peca", foreground=theme.INFO)
-        self.table.tag_configure("servico", foreground="#a855f7")
+        self.table.tag_configure("servico", foreground=theme.SERVICE_PURPLE)
 
         self.table.pack(fill="both", expand=True)
         self.table.bind("<Delete>", self.remove_item)
-        
-        # === DIREITA (Resumo) ===
-        ctk.CTkLabel(self.col_right, text="Resumo da O.S.", font=theme.font_bold(16), text_color=theme.TEXT).pack(anchor="w", padx=20, pady=(20, 15))
-        
-        f_right_scroll = ctk.CTkScrollableFrame(self.col_right, fg_color="transparent")
-        f_right_scroll.pack(fill="both", expand=True, padx=10)
-        
-        # KM e Status
-        ctk.CTkLabel(f_right_scroll, text="KM Atual:", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(anchor="w", padx=10)
-        self.ent_km = ctk.CTkEntry(f_right_scroll, **theme.entry_kwargs())
-        self.ent_km.pack(fill="x", padx=10, pady=(0, 15))
-        
-        ctk.CTkLabel(f_right_scroll, text="Status:", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(anchor="w", padx=10)
-        self.cb_status = ctk.CTkOptionMenu(f_right_scroll, values=["Aberta", "Em Andamento", "Aguardando Peça", "Concluída", "Faturada", "Cancelada"],
-                                            height=35, fg_color=theme.INPUT_BG, button_color=theme.SECONDARY, button_hover_color=theme.PRIMARY)
-        self.cb_status.pack(fill="x", padx=10, pady=(0, 20))
-        
-        # Totais
-        f_totais = ctk.CTkFrame(f_right_scroll, fg_color=theme.CARD_ALT, corner_radius=theme.RADIUS)
-        f_totais.pack(fill="x", padx=10, pady=(0, 20), ipady=10)
-        
-        self.lbl_tot_pecas = ctk.CTkLabel(f_totais, text="Peças: R$ 0,00", font=theme.font_body(13), text_color=theme.TEXT_MUTED)
-        self.lbl_tot_pecas.pack(anchor="e", padx=15, pady=(5, 0))
-        
-        self.lbl_tot_serv = ctk.CTkLabel(f_totais, text="Mão de Obra: R$ 0,00", font=theme.font_body(13), text_color=theme.TEXT_MUTED)
-        self.lbl_tot_serv.pack(anchor="e", padx=15)
-        
-        self.lbl_tot_geral = ctk.CTkLabel(f_totais, text="TOTAL: R$ 0,00", font=theme.font_title(20), text_color=theme.PRIMARY)
-        self.lbl_tot_geral.pack(anchor="e", padx=15, pady=(10, 5))
-        
-        # Forma Pagamento
-        ctk.CTkLabel(f_right_scroll, text="Forma de Pagto:", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(anchor="w", padx=10)
-        self.cb_pay_method = ctk.CTkOptionMenu(f_right_scroll, values=["DINHEIRO", "PIX", "CREDITO", "DEBITO", "A PRAZO"],
-                                            height=35, fg_color=theme.INPUT_BG, button_color=theme.SECONDARY, button_hover_color=theme.PRIMARY)
-        self.cb_pay_method.pack(fill="x", padx=10, pady=(0, 20))
-        
-        # Botões de Ação
-        btn_save = ctk.CTkButton(f_right_scroll, text="Salvar O.S.", height=40, command=self.save, **theme.btn_primary())
-        btn_save.pack(fill="x", padx=10, pady=(0, 10))
-        
-        btn_actions = ctk.CTkButton(f_right_scroll, text="Ações Avançadas", height=40, command=self.open_post_action, **theme.btn_secondary())
-        btn_actions.pack(fill="x", padx=10, pady=(0, 10))
-        
-        btn_faturar = ctk.CTkButton(f_right_scroll, text="Faturar O.S.", height=40, command=self.faturar, **theme.btn_success())
-        btn_faturar.pack(fill="x", padx=10, pady=(0, 10))
+
+        # === DIREITA (Resumo da O.S.) ===
+        ctk.CTkLabel(
+            self.col_right,
+            text="Resumo da O.S.",
+            font=theme.font_heading(17),
+            text_color=theme.TEXT,
+        ).pack(anchor="w", padx=theme.SP_5, pady=(theme.SP_5, theme.SP_2))
+
+        f_right_scroll_wrap = ui.FastScrollFrame(self.col_right, bg=theme.CARD)
+        f_right_scroll_wrap.pack(fill="both", expand=True, padx=theme.SP_3, pady=(0, theme.SP_3))
+        f_right_scroll = f_right_scroll_wrap.inner
+
+        # KM atual
+        ctk.CTkLabel(f_right_scroll, text="KM atual", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(
+            anchor="w", padx=theme.SP_2, pady=(theme.SP_1, theme.SP_1)
+        )
+        self.ent_km = ctk.CTkEntry(
+            f_right_scroll,
+            placeholder_text="0",
+            **theme.entry_kwargs(fg_color=theme.CARD_ALT, border_color=theme.BORDER_SUBTLE),
+        )
+        self.ent_km.pack(fill="x", padx=theme.SP_2, pady=(0, theme.SP_3))
+
+        # Status
+        ctk.CTkLabel(f_right_scroll, text="Status", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(
+            anchor="w", padx=theme.SP_2, pady=(0, theme.SP_1)
+        )
+        self.cb_status = ctk.CTkOptionMenu(
+            f_right_scroll,
+            values=["Aberta", "Em Andamento", "Aguardando Peça", "Concluída", "Faturada", "Cancelada"],
+            height=40,
+            corner_radius=theme.RADIUS,
+            fg_color=theme.CARD_ALT,
+            button_color=theme.SECONDARY,
+            button_hover_color=theme.PRIMARY,
+            text_color=theme.TEXT,
+            font=theme.font_body(13),
+        )
+        self.cb_status.pack(fill="x", padx=theme.SP_2, pady=(0, theme.SP_3))
+
+        # Agendamento (Data / Hora) e OBD2
+        ctk.CTkLabel(f_right_scroll, text="Agendamento", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(
+            anchor="w", padx=theme.SP_2, pady=(0, theme.SP_1)
+        )
+        f_sched_row = ctk.CTkFrame(f_right_scroll, fg_color="transparent", corner_radius=0)
+        f_sched_row.pack(fill="x", padx=theme.SP_2, pady=(0, theme.SP_2))
+
+        self.ent_schedule_date = ctk.CTkEntry(
+            f_sched_row,
+            placeholder_text="DD/MM/AAAA",
+            **theme.entry_kwargs(fg_color=theme.CARD_ALT, border_color=theme.BORDER_SUBTLE, height=36),
+        )
+        self.ent_schedule_date.pack(side="left", fill="x", expand=True, padx=(0, theme.SP_2))
+
+        self.ent_schedule_time = ctk.CTkEntry(
+            f_sched_row,
+            placeholder_text="HH:MM",
+            width=76,
+            **theme.entry_kwargs(fg_color=theme.CARD_ALT, border_color=theme.BORDER_SUBTLE, height=36),
+        )
+        self.ent_schedule_time.pack(side="right")
+
+        ctk.CTkLabel(f_right_scroll, text="OBD2 (Cód. Falha)", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(
+            anchor="w", padx=theme.SP_2, pady=(0, theme.SP_1)
+        )
+        self.ent_obd2 = ctk.CTkEntry(
+            f_right_scroll,
+            placeholder_text="Ex: P0300",
+            **theme.entry_kwargs(fg_color=theme.CARD_ALT, border_color=theme.BORDER_SUBTLE, height=36),
+        )
+        self.ent_obd2.pack(fill="x", padx=theme.SP_2, pady=(0, theme.SP_3))
+
+        # Forma de Pagto
+        ctk.CTkLabel(f_right_scroll, text="Forma de Pagto", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(
+            anchor="w", padx=theme.SP_2, pady=(0, theme.SP_1)
+        )
+        self.cb_pay_method = ctk.CTkOptionMenu(
+            f_right_scroll,
+            values=["DINHEIRO", "PIX", "CREDITO", "DEBITO", "A PRAZO"],
+            height=40,
+            corner_radius=theme.RADIUS,
+            fg_color=theme.CARD_ALT,
+            button_color=theme.SECONDARY,
+            button_hover_color=theme.PRIMARY,
+            text_color=theme.TEXT,
+            font=theme.font_body(13),
+        )
+        self.cb_pay_method.pack(fill="x", padx=theme.SP_2, pady=(0, theme.SP_4))
+
+        # Caixa escura arredondada de totais
+        f_totais = ctk.CTkFrame(
+            f_right_scroll,
+            fg_color=theme.CARD_ALT,
+            border_color=theme.BORDER_SUBTLE,
+            border_width=1,
+            corner_radius=theme.RADIUS,
+        )
+        f_totais.pack(fill="x", padx=theme.SP_2, pady=(0, theme.SP_4))
+
+        self.lbl_tot_pecas = ctk.CTkLabel(
+            f_totais,
+            text="Peças: R$ 0,00",
+            font=theme.font_body(13),
+            text_color=theme.TEXT_MUTED,
+        )
+        self.lbl_tot_pecas.pack(anchor="e", padx=theme.SP_4, pady=(theme.SP_3, 0))
+
+        self.lbl_tot_serv = ctk.CTkLabel(
+            f_totais,
+            text="Mão de obra: R$ 0,00",
+            font=theme.font_body(13),
+            text_color=theme.TEXT_MUTED,
+        )
+        self.lbl_tot_serv.pack(anchor="e", padx=theme.SP_4, pady=(2, 0))
+
+        self.lbl_tot_geral = ctk.CTkLabel(
+            f_totais,
+            text="TOTAL R$ 0,00",
+            font=theme.font_title(20),
+            text_color=theme.PRIMARY,
+        )
+        self.lbl_tot_geral.pack(anchor="e", padx=theme.SP_4, pady=(theme.SP_2, theme.SP_3))
+
+        # Botões de ação em largura total (pílula)
+        btn_save = ctk.CTkButton(
+            f_right_scroll,
+            text="Salvar O.S.",
+            height=42,
+            command=self.save,
+            **theme.btn_primary(),
+        )
+        btn_save.pack(fill="x", padx=theme.SP_2, pady=(0, theme.SP_2))
+
+        btn_actions = ctk.CTkButton(
+            f_right_scroll,
+            text="Ações avançadas",
+            height=42,
+            command=self.open_post_action,
+            **theme.btn_secondary(),
+        )
+        btn_actions.pack(fill="x", padx=theme.SP_2, pady=(0, theme.SP_2))
+
+        btn_faturar = ctk.CTkButton(
+            f_right_scroll,
+            text="Faturar O.S.",
+            height=42,
+            command=self.faturar,
+            **theme.btn_success(),
+        )
+        btn_faturar.pack(fill="x", padx=theme.SP_2, pady=(0, theme.SP_2))
 
     def load_data(self):
         if not self.os_id:
@@ -316,7 +514,7 @@ class OSModal(ctk.CTkToplevel):
         if warranties:
             items_str = ", ".join([f"{w['nome']} (até {w['validade'][-2:]}/{w['validade'][5:7]}/{w['validade'][:4]})" for w in warranties])
             self.lbl_warranty.configure(text=f"⚠️ ATENÇÃO: Este veículo possui garantia ativa para: {items_str}")
-            self.f_warranty_warning.pack(fill="x", pady=(0, 10), before=self.frame.winfo_children()[1])
+            self.f_warranty_warning.pack(fill="x", pady=(0, theme.SP_3), before=self.body_frame)
 
     def open_checklist(self):
         if not self.os_id:
@@ -479,8 +677,8 @@ class OSModal(ctk.CTkToplevel):
             ), tags=(tag,))
 
         self.lbl_tot_pecas.configure(text=f"Peças: R$ {t_pecas:.2f}")
-        self.lbl_tot_serv.configure(text=f"Mão de Obra: R$ {t_servicos:.2f}")
-        self.lbl_tot_geral.configure(text=f"TOTAL GERAL: R$ {(t_pecas + t_servicos):.2f}")
+        self.lbl_tot_serv.configure(text=f"Mão de obra: R$ {t_servicos:.2f}")
+        self.lbl_tot_geral.configure(text=f"TOTAL R$ {(t_pecas + t_servicos):.2f}")
 
     def save(self) -> bool:
         status = self.cb_status.get()
@@ -676,61 +874,81 @@ class OSView(ctk.CTkFrame):
         self.load_data()
 
     def _status_badge_kind(self, status):
+        key = str(status or "").strip().lower()
         status_map = {
-            "Aberta": "info",
-            "Em Andamento": "warning",
-            "Aguardando Peça": "pending",
-            "Concluída": "success",
-            "Faturada": "success",
-            "Cancelada": "danger"
+            "aberta": "info",
+            "em andamento": "warning",
+            "aguardando peça": "info",
+            "aguardando peca": "info",
+            "concluída": "success",
+            "concluida": "success",
+            "faturada": "success",
+            "cancelada": "danger",
         }
-        return status_map.get(status, "pending")
+        return status_map.get(key, "pending")
 
     def setup_ui(self):
         from erp_frontend.components import ui
         from erp_frontend.components.data_list import DataList
-        
-        self.header = ui.PageHeader(self, title="Ordens de Serviço", subtitle="Gerencie as O.S. da oficina")
-        self.header.pack(fill="x", padx=20, pady=(20, 10))
 
-        btn_new = ctk.CTkButton(self.header.actions_frame, text="Nova O.S.", command=self.new_os, **theme.btn_primary())
-        btn_new.pack(side="left", padx=5)
+        self.header = ui.PageHeader(self, title="Ordens de Serviço", subtitle="Gerencie as O.S. da oficina")
+        self.header.pack(fill="x", padx=theme.SP_6, pady=(theme.SP_5, theme.SP_3))
+
+        btn_new = ctk.CTkButton(
+            self.header.actions_frame,
+            text="Nova O.S.",
+            command=self.new_os,
+            height=38,
+            width=120,
+            **theme.btn_primary(),
+        )
+        btn_new.pack(side="left", padx=theme.SP_1)
 
         self.card = ui.Card(self)
-        self.card.pack(fill="both", expand=True, padx=20, pady=10)
-        
-        search_frame = ctk.CTkFrame(self.card, fg_color="transparent")
-        search_frame.pack(fill="x", padx=15, pady=15)
-        
-        self.search_entry = ui.SearchEntry(search_frame, on_search=lambda v: self.load_data(), placeholder_text="Buscar placa, veículo ou cliente...")
+        self.card.pack(fill="both", expand=True, padx=theme.SP_6, pady=(0, theme.SP_2))
+
+        search_frame = ctk.CTkFrame(self.card, fg_color="transparent", corner_radius=0)
+        search_frame.pack(fill="x", padx=theme.SP_5, pady=(theme.SP_4, theme.SP_3))
+
+        self.search_entry = ui.SearchEntry(
+            search_frame,
+            on_search=lambda v: self.load_data(),
+            placeholder_text="Buscar placa, veículo ou cliente...",
+        )
         self.search_entry.pack(side="left", fill="x", expand=True)
-        
+
         self.empty_state = ui.EmptyState(self.card, icon="wrench", title="Nenhuma ordem de serviço encontrada")
 
         columns = [
-            {"title": "OS #", "field": "os_num", "width": 80},
-            {"title": "PLACA", "field": "plate", "width": 100},
-            {"title": "VEÍCULO", "field": "vehicle", "width": 250},
-            {"title": "CLIENTE", "field": "customer", "width": 250},
-            {"title": "DATA", "field": "date", "width": 150},
-            {"title": "TOTAL", "field": "total", "width": 120},
-            {"title": "STATUS", "field": "status", "width": 150, "is_badge": True, "badge_kind_func": self._status_badge_kind}
+            {"title": "OS #", "field": "os_num", "width": 75},
+            {"title": "PLACA", "field": "plate", "width": 110, "is_plate": True},
+            {"title": "VEÍCULO", "field": "vehicle", "width": 190},
+            {"title": "CLIENTE", "field": "customer", "width": 200},
+            {"title": "DATA", "field": "date", "width": 135},
+            {"title": "TOTAL", "field": "total", "width": 115},
+            {"title": "STATUS", "field": "status", "width": 150, "is_badge": True, "badge_kind_func": self._status_badge_kind},
         ]
-        
+
         self.data_list = DataList(
-            self.card, 
-            columns=columns, 
-            on_item_click=None, 
+            self.card,
+            columns=columns,
+            on_item_click=None,
             on_item_double_click=self.edit_selected_from_data,
-            on_item_right_click=self._show_context_menu_from_data
+            on_item_right_click=self._show_context_menu_from_data,
+            page_size=30,
         )
-        self.data_list.pack(fill="both", expand=True, padx=15, pady=(0, 15))
+        self.data_list.pack(fill="both", expand=True, padx=theme.SP_5, pady=(0, theme.SP_4))
 
         self._create_context_menu()
 
-        footer = ctk.CTkFrame(self, height=30, fg_color="transparent")
-        footer.pack(side="bottom", fill="x", padx=20, pady=(0, 10))
-        ctk.CTkLabel(footer, text="F2 Editar | F5 Atualizar | Del Excluir", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(pady=5)
+        footer = ctk.CTkFrame(self, height=28, fg_color="transparent", corner_radius=0)
+        footer.pack(side="bottom", fill="x", padx=theme.SP_6, pady=(0, theme.SP_2))
+        ctk.CTkLabel(
+            footer,
+            text="Duplo clique para editar  |  Clique direito para opções",
+            font=theme.font_body(11),
+            text_color=theme.TEXT_MUTED,
+        ).pack(pady=2)
 
     def load_data(self):
         search_term = self.search_entry.get().strip()
@@ -748,33 +966,34 @@ class OSView(ctk.CTkFrame):
         if search_term:
             sql += " WHERE v.plate LIKE ? OR v.model LIKE ? OR c.nome_razao_social LIKE ?"
             params = (f"%{search_term}%", f"%{search_term}%", f"%{search_term}%")
-        sql += " ORDER BY id DESC LIMIT 100"
+        sql += " ORDER BY so.id DESC"
 
         cur.execute(sql, params)
         rows = cur.fetchall()
-        
+
         if not rows:
             self.data_list.pack_forget()
             self.empty_state.pack(fill="both", expand=True, pady=40)
             conn.close()
             return
-            
+
         self.empty_state.pack_forget()
-        self.data_list.pack(fill="both", expand=True, padx=15, pady=(0, 15))
-            
+        self.data_list.pack(fill="both", expand=True, padx=theme.SP_5, pady=(0, theme.SP_4))
+
         data = []
         for row in rows:
+            total_val = row['total_geral'] or 0.0
             data.append({
                 "id": row['id'],
                 "os_num": f"{row['id']:05d}",
-                "plate": row['plate'] or "--",
-                "vehicle": f"{row['brand'] or ''} {row['model'] or ''}".strip(),
+                "plate": (row['plate'] or "").strip(),
+                "vehicle": f"{row['brand'] or ''} {row['model'] or ''}".strip() or "--",
                 "customer": row['nome_razao_social'] or "--",
                 "date": row['data_abertura'][:16] if row['data_abertura'] else "--",
-                "total": f"R$ {row['total_geral']:.2f}",
-                "status": row['status']
+                "total": f"R$ {total_val:.2f}",
+                "status": row['status'],
             })
-            
+
         self.data_list.set_data(data)
         conn.close()
 

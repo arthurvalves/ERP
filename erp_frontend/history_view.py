@@ -15,20 +15,20 @@ class HistoryView(ctk.CTkFrame):
         from erp_frontend.components import ui
         
         header = ui.PageHeader(self, title="Histórico de Veículo", subtitle="Busque todo o histórico de manutenções de um veículo pela placa")
-        header.pack(fill="x", padx=20, pady=(20, 10))
+        header.pack(fill="x", padx=theme.SP_6, pady=(theme.SP_5, theme.SP_4))
 
-        self.info_frame = ctk.CTkFrame(self, **theme.card_frame_kwargs())
-        self.info_frame.pack(fill="x", padx=20, pady=10, ipady=10)
-        self.lbl_vehicle_info = ctk.CTkLabel(self.info_frame, text="Veículo: -- | Cliente: --", font=theme.font_body(16), text_color=theme.TEXT)
-        self.lbl_vehicle_info.pack(padx=20)
+        self.info_frame = ui.Card(self)
+        self.info_frame.pack(fill="x", padx=theme.SP_6, pady=(0, theme.SP_3), ipady=10)
+        self.lbl_vehicle_info = ctk.CTkLabel(self.info_frame, text="Veículo: -- | Cliente: --", font=theme.font_bold(15), text_color=theme.TEXT)
+        self.lbl_vehicle_info.pack(padx=theme.SP_5)
         self.info_frame.pack_forget()
 
         card = ui.Card(self)
-        card.pack(fill="both", expand=True, padx=20, pady=10)
-        
+        card.pack(fill="both", expand=True, padx=theme.SP_6, pady=(0, theme.SP_6))
+
         search_frame = ctk.CTkFrame(card, fg_color="transparent")
-        search_frame.pack(fill="x", padx=15, pady=15)
-        
+        search_frame.pack(fill="x", padx=theme.SP_5, pady=(theme.SP_4, theme.SP_3))
+
         self.search_entry = ui.SearchEntry(search_frame, on_search=lambda v: self.search_history(), placeholder_text="Digite a placa do veículo...")
         self.search_entry.pack(side="left", fill="x", expand=True)
 

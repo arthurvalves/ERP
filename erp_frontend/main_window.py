@@ -1,11 +1,13 @@
+import tkinter as tk
 import customtkinter as ctk
-from tkinter import ttk, Menu
+from tkinter import ttk
 import datetime
 import os
 from PIL import Image
-import sys
 
 from erp_frontend import theme
+from erp_frontend import utils_perf
+from erp_frontend.components import ui
 from erp_frontend.dashboard_view import DashboardView
 from erp_frontend.pdv_view import PDVView
 from erp_frontend.nfe_view import NFeView
@@ -27,9 +29,18 @@ from erp_frontend.users_view import UsersView
 from erp_frontend.catalogo_tecnico_view import CatalogoTecnicoView
 
 ctk.set_appearance_mode("dark")
-ctk.set_default_color_theme("blue")
+theme.apply_ctk_defaults()
+
 
 class MainWindow(ctk.CTk):
+    SIDEBAR_EXPANDED_W = 238
+    SIDEBAR_COLLAPSED_W = 68
+
+    LEGACY_KEY_MAP = {
+        "operational": "os",
+        "support": "history",
+    }
+
     def __init__(self):
         super().__init__()
         self.title("Odair AutoCenter - ERP")
@@ -37,49 +48,61 @@ class MainWindow(ctk.CTk):
         self.current_user = get_current_user()
         self.current_view = None
         self.active_screen = None
+        self._sidebar_collapsed = False
+
+        self._nav_buttons = {}
+        self._nav_sections = []
+        self._screen_titles = {}
+        self._view_to_key = {}
 
         self.setup_styles()
         self.setup_main_ui()
         self.show_view(DashboardView, screen_key="dashboard")
 
     # ------------------------------------------------------------------ #
-    # Estilos globais de tabela (mantidos centralizados aqui)
+    # Estilos globais de tabela (alinhados ao TableComponent)
     # ------------------------------------------------------------------ #
     def setup_styles(self):
+        from erp_frontend.components.table import configure_dark_scrollbars
         style = ttk.Style()
+        if style.theme_use() in ("vista", "xpnative", "winnative"):
+            style.theme_use("default")
+        configure_dark_scrollbars(style)
 
-        style.configure(
-            "Customers.Treeview",
-            rowheight=64,
-            font=(theme.FONT_FAMILY, 16),
-            background=theme.CARD_ALT,
-            foreground=theme.TEXT,
-            fieldbackground=theme.CARD_ALT,
-        )
-        style.configure("Customers.Treeview.Heading", font=(theme.FONT_FAMILY, 14, "bold"),
-                         background=theme.CARD, foreground=theme.TEXT)
-
-        style.configure(
-            "Products.Treeview",
-            rowheight=38,
-            font=(theme.FONT_FAMILY, 13),
-            background=theme.CARD_ALT,
-            foreground=theme.TEXT,
-            fieldbackground=theme.CARD_ALT,
-        )
-        style.configure("Products.Treeview.Heading", font=(theme.FONT_FAMILY, 13, "bold"),
-                         background=theme.CARD, foreground=theme.TEXT)
-
-        style.configure(
-            "PDV.Treeview",
-            rowheight=55,
-            font=(theme.FONT_FAMILY, 18, "bold"),
-            background=theme.BG,
-            foreground=theme.TEXT,
-            fieldbackground=theme.BG,
-        )
-        style.configure("PDV.Treeview.Heading", font=(theme.FONT_FAMILY, 16, "bold"),
-                         background=theme.CARD, foreground=theme.TEXT_MUTED)
+        for style_name, rowheight, font_size, head_size in (
+            ("Customers.Treeview", 48, 12, 11),
+            ("Products.Treeview", 38, 11, 10),
+            ("PDV.Treeview", 44, 13, 11),
+        ):
+            style.configure(
+                style_name,
+                rowheight=rowheight,
+                font=(theme.FONT_FAMILY, font_size),
+                background=theme.CARD_ALT,
+                foreground=theme.TEXT,
+                fieldbackground=theme.CARD_ALT,
+                borderwidth=0,
+                relief="flat",
+            )
+            style.configure(
+                f"{style_name}.Heading",
+                font=(theme.FONT_FAMILY, head_size, "bold"),
+                background=theme.CARD,
+                foreground=theme.TEXT_MUTED,
+                relief="flat",
+                borderwidth=0,
+                padding=(8, 8),
+            )
+            style.map(
+                f"{style_name}.Heading",
+                background=[("active", theme.CARD_HOVER)],
+                foreground=[("active", theme.TEXT)],
+            )
+            style.map(
+                style_name,
+                background=[("selected", theme.PRIMARY)],
+                foreground=[("selected", theme.PRIMARY_FOREGROUND)],
+            )
 
         style.map(
             "Treeview",
@@ -91,12 +114,17 @@ class MainWindow(ctk.CTk):
     # Layout principal: sidebar (esquerda) + top bar + conteúdo
     # ------------------------------------------------------------------ #
     def setup_main_ui(self):
-        root = ctk.CTkFrame(self, fg_color=theme.BG)
+        root = ctk.CTkFrame(self, fg_color=theme.BG, corner_radius=0)
         root.pack(fill="both", expand=True)
 
         self._build_sidebar(root)
 
-        right = ctk.CTkFrame(root, fg_color=theme.BG)
+        # Divisória vertical sutil de 1px entre sidebar e conteúdo
+        ctk.CTkFrame(root, width=1, fg_color=theme.BORDER_SUBTLE, corner_radius=0).pack(
+            side="left", fill="y"
+        )
+
+        right = ctk.CTkFrame(root, fg_color=theme.BG, corner_radius=0)
         right.pack(side="left", fill="both", expand=True)
 
         self._build_top_bar(right)
@@ -105,82 +133,213 @@ class MainWindow(ctk.CTk):
         self.content_frame.pack(side="top", fill="both", expand=True)
 
     def _build_sidebar(self, parent):
-        sidebar = ctk.CTkFrame(
-            parent, width=140, fg_color=theme.SIDEBAR_BG, corner_radius=0,
+        self.sidebar = ctk.CTkFrame(
+            parent,
+            width=self.SIDEBAR_EXPANDED_W,
+            fg_color=theme.SIDEBAR_BG,
+            corner_radius=0,
             border_width=0,
         )
-        sidebar.pack(side="left", fill="y")
-        sidebar.pack_propagate(False)
+        self.sidebar.pack(side="left", fill="y")
+        self.sidebar.pack_propagate(False)
 
-        # "Logo" - bloco preenchido com a cor primária
-        logo_wrap = ctk.CTkFrame(sidebar, fg_color=theme.SIDEBAR_BG, corner_radius=0)
-        logo_wrap.pack(fill="x", padx=10, pady=(16, 8))
+        # --- Cabeçalho da marca ---
+        self._brand_frame = ctk.CTkFrame(
+            self.sidebar, fg_color=theme.SIDEBAR_BG, corner_radius=0
+        )
+        self._brand_frame.pack(fill="x", padx=14, pady=(16, 12))
 
+        self._logo_badge = ctk.CTkFrame(
+            self._brand_frame,
+            width=40,
+            height=40,
+            corner_radius=theme.RADIUS,
+            fg_color=theme.PRIMARY,
+            border_width=0,
+        )
+        self._logo_badge.pack(side="left")
+        self._logo_badge.pack_propagate(False)
+
+        logo_loaded = False
         try:
-            # Abordagem mais robusta para encontrar o caminho do asset
-            # O script start.py adiciona a raiz do projeto ao sys.path
-            base_dir = os.path.abspath(os.path.dirname(sys.argv[0]))
-            logo_path = os.path.join(base_dir, "erp_frontend", "assets", "logo.png")
+            logo_path = os.path.join(os.path.dirname(__file__), "assets", "logo.png")
+            if os.path.exists(logo_path):
+                img = Image.open(logo_path)
+                self._logo_image = ctk.CTkImage(img, size=(34, 34))
+                ctk.CTkLabel(self._logo_badge, image=self._logo_image, text="").place(
+                    relx=0.5, rely=0.5, anchor="center"
+                )
+                logo_loaded = True
+        except Exception:
+            logo_loaded = False
 
-            # Carrega a imagem do logo
-            logo_image = ctk.CTkImage(Image.open(logo_path), size=(100, 100))
-            logo_label = ctk.CTkLabel(logo_wrap, image=logo_image, text="")
-        except FileNotFoundError:
-            # Imprime o caminho que falhou para ajudar na depuração
-            print(f"DEBUG: Logo não encontrado no caminho esperado: {logo_path}")
-            # Fallback para o texto se a imagem não for encontrada
-            logo_label = ctk.CTkLabel(
-                logo_wrap, text="ERP", fg_color=theme.PRIMARY, text_color=theme.PRIMARY_FOREGROUND,
-                font=theme.font_title(20), corner_radius=theme.RADIUS, height=56)
-        logo_label.pack(fill="x")
+        if not logo_loaded:
+            ctk.CTkLabel(
+                self._logo_badge,
+                text="O",
+                font=theme.font_title(20),
+                text_color=theme.PRIMARY_FOREGROUND,
+            ).place(relx=0.5, rely=0.5, anchor="center")
 
-        self._nav_buttons = {}
-        menu_items = [
-            ("pdv", "🛒", "PDV", lambda: self.show_view(PDVView, "pdv")),
-            ("nfe", "📄", "NF-e", lambda: self.show_view(NFeView, "nfe")),
-            ("dashboard", "📊", "Dashboard", lambda: self.show_view(DashboardView, "dashboard")),
-            ("products", "📦", "Produtos", lambda: self.show_view(ProductsView, "products")),
-            ("operational", "🔧", "Ordens de Serviço", lambda: self.show_view(OSView, "operational")),
-            ("board", "📋", "Quadro de OS", lambda: self.show_view(OSBoardView, "board")),
-            ("support", "🎧", "Suporte", lambda: self.show_view(HistoryView, "support")),
+        self._brand_label = ctk.CTkLabel(
+            self._brand_frame,
+            text="Odair\nAutoCenter",
+            font=theme.font_bold(14),
+            text_color=theme.TEXT,
+            justify="left",
+            anchor="w",
+        )
+        self._brand_label.pack(side="left", padx=(10, 0), fill="x", expand=True)
+
+        # --- Corpo de navegação rolável leve (FastScrollFrame sem CTkScrollbar._draw) ---
+        self._nav_scroll_wrap = ui.FastScrollFrame(self.sidebar, bg=theme.SIDEBAR_BG)
+        self._nav_scroll_wrap.pack(fill="both", expand=True, padx=(4, 2), pady=(0, 8))
+        self._nav_scroll = self._nav_scroll_wrap.inner
+
+        sections = [
+            (
+                "VENDAS",
+                [
+                    ("pdv", "cart", "PDV", PDVView, "PDV"),
+                    ("nfe", "file", "NF-e", NFeView, "NF-e"),
+                ],
+            ),
+            (
+                "CADASTROS",
+                [
+                    ("products", "box", "Produtos", ProductsView, "Produtos"),
+                    ("customers", "users", "Clientes", CustomersView, "Clientes"),
+                    ("services", "wrench", "Serviços", ServicesView, "Serviços"),
+                    ("users", "user", "Equipe / Técnicos", UsersView, "Equipe / Técnicos"),
+                ],
+            ),
+            (
+                "OPERACIONAL",
+                [
+                    ("dashboard", "dashboard", "Dashboard", DashboardView, "Dashboard"),
+                    ("os", "wrench", "Ordens de Serviço", OSView, "Ordens de Serviço"),
+                    ("board", "board", "Quadro de OS", OSBoardView, "Quadro de OS"),
+                    ("quotes", "quote", "Orçamentos", QuotesView, "Orçamentos"),
+                    ("catalogo", "book", "Catálogo Técnico", CatalogoTecnicoView, "Catálogo Técnico"),
+                    ("schedule", "calendar", "Agenda", ScheduleView, "Agenda"),
+                ],
+            ),
+            (
+                "ANÁLISE",
+                [
+                    ("reports", "bar-chart", "Relatórios", ReportsView, "Relatórios"),
+                    ("alerts", "bell", "Alertas", MaintenanceAlertsView, "Alertas"),
+                    ("history", "history", "Histórico", HistoryView, "Histórico"),
+                ],
+            ),
+            (
+                "FINANCEIRO",
+                [
+                    ("receivable", "money", "Contas a Receber", AccountsReceivableView, "Contas a Receber"),
+                    ("payable", "wallet", "Contas a Pagar", AccountsPayableView, "Contas a Pagar"),
+                ],
+            ),
+            (
+                "ADMINISTRATIVO",
+                [
+                    ("printer", "print", "Impressoras", PrinterView, "Impressoras"),
+                ],
+            ),
         ]
 
-        items_wrap = ctk.CTkFrame(sidebar, fg_color=theme.SIDEBAR_BG)
-        items_wrap.pack(fill="both", expand=True, padx=10, pady=8)
+        for idx, (section_title, items) in enumerate(sections):
+            sec_frame = tk.Frame(self._nav_scroll, bg=theme.SIDEBAR_BG, bd=0, highlightthickness=0)
+            sec_frame.pack(fill="x", pady=(0 if idx == 0 else 8, 0))
 
-        for key, icon, label, command in menu_items:
-            btn = ctk.CTkButton(
-                items_wrap,
-                text=f"{icon}\n{label.upper()}",
-                command=command,
-                fg_color=theme.CARD,
-                hover_color=theme.SECONDARY,
-                text_color=theme.TEXT,
-                border_width=2,
-                border_color=theme.SECONDARY,
-                font=(theme.FONT_FAMILY, 13, "bold"),
-                corner_radius=theme.RADIUS,
-                height=90,
+            sec_label = tk.Label(
+                sec_frame,
+                text=section_title,
+                font=theme.font_bold(9),
+                bg=theme.SIDEBAR_BG,
+                fg=theme.TEXT_MUTED,
+                anchor="w",
+                bd=0,
             )
-            btn.pack(fill="x", pady=6)
-            self._nav_buttons[key] = btn
+            sec_label.pack(fill="x", padx=12, pady=(6 if idx == 0 else 4, 4))
 
-        logout_wrap = ctk.CTkFrame(sidebar, fg_color=theme.SIDEBAR_BG)
-        logout_wrap.pack(fill="x", padx=10, pady=(0, 16))
-        ctk.CTkButton(
-            logout_wrap, text="⏻\nSAIR", height=56,
-            **theme.btn_danger(font=(theme.FONT_FAMILY, 11, "bold")),
+            first_btn = None
+            for key, icon, label, view_cls, page_title in items:
+                self._screen_titles[key] = page_title
+                self._view_to_key[view_cls] = key
+                btn = ui.NavItem(
+                    sec_frame,
+                    text=label,
+                    icon=icon,
+                    command=lambda vc=view_cls, k=key: self.show_view(vc, k),
+                )
+                btn.pack(fill="x", padx=(4, 8), pady=2)
+                self._nav_buttons[key] = btn
+                if first_btn is None:
+                    first_btn = btn
+
+            self._nav_sections.append((sec_label, first_btn))
+
+        # --- Botão Sair no rodapé ---
+        logout_wrap = ctk.CTkFrame(
+            self.sidebar, fg_color=theme.SIDEBAR_BG, corner_radius=0
+        )
+        logout_wrap.pack(fill="x", padx=10, pady=(4, 14))
+
+        self._logout_btn = ctk.CTkButton(
+            logout_wrap,
+            text=f"{ui.icon_glyph('logout')}  Sair",
+            height=36,
+            fg_color="transparent",
+            hover_color=theme.BADGE_DANGER_BG,
+            text_color=theme.BADGE_DANGER_FG,
+            border_width=1,
+            border_color=theme.BADGE_DANGER_BG,
+            font=theme.font_bold(12),
+            corner_radius=theme.RADIUS_PILL,
             command=self._logout,
-        ).pack(fill="x")
+        )
+        self._logout_btn.pack(fill="x")
+
+    def _toggle_sidebar(self):
+        self._sidebar_collapsed = not self._sidebar_collapsed
+        collapsed = self._sidebar_collapsed
+
+        new_w = self.SIDEBAR_COLLAPSED_W if collapsed else self.SIDEBAR_EXPANDED_W
+        self.sidebar.configure(width=new_w)
+
+        if collapsed:
+            self._brand_label.pack_forget()
+            self._brand_frame.pack_configure(padx=14)
+            self._logo_badge.pack_configure(side="top")
+            for sec_label, _ in self._nav_sections:
+                sec_label.pack_forget()
+            self._logout_btn.configure(text=ui.icon_glyph("logout"))
+            self._toggle_btn.configure(text=ui.icon_glyph("chevron-right"))
+        else:
+            self._logo_badge.pack_configure(side="left")
+            self._brand_label.pack(side="left", padx=(10, 0), fill="x", expand=True)
+            for sec_label, first_btn in self._nav_sections:
+                if first_btn is not None:
+                    sec_label.pack(before=first_btn, fill="x", padx=12, pady=(4, 4))
+                else:
+                    sec_label.pack(fill="x", padx=12, pady=(4, 4))
+            self._logout_btn.configure(text=f"{ui.icon_glyph('logout')}  Sair")
+            self._toggle_btn.configure(text=ui.icon_glyph("menu"))
+
+        for btn in self._nav_buttons.values():
+            btn.set_collapsed(collapsed)
+
+    def _resolve_screen_key(self, screen_key, view_class=None):
+        if screen_key:
+            return self.LEGACY_KEY_MAP.get(screen_key, screen_key)
+        if view_class in self._view_to_key:
+            return self._view_to_key[view_class]
+        return None
 
     def _set_active_nav(self, screen_key):
+        resolved = self.LEGACY_KEY_MAP.get(screen_key, screen_key)
         for key, btn in self._nav_buttons.items():
-            if key == screen_key:
-                btn.configure(fg_color=theme.PRIMARY, text_color=theme.PRIMARY_FOREGROUND,
-                              border_color=theme.PRIMARY)
-            else:
-                btn.configure(fg_color=theme.CARD, text_color=theme.TEXT,
-                              border_color=theme.SECONDARY)
+            btn.set_active(key == resolved)
 
     def _logout(self):
         from erp_frontend.session import clear_session
@@ -188,59 +347,82 @@ class MainWindow(ctk.CTk):
         self.destroy()
 
     def _build_top_bar(self, parent):
-        bar = ctk.CTkFrame(parent, fg_color=theme.SECONDARY, corner_radius=0, height=56,
-                            border_width=0)
+        bar = ctk.CTkFrame(
+            parent, fg_color=theme.BG, corner_radius=0, height=56, border_width=0
+        )
         bar.pack(side="top", fill="x")
+        bar.pack_propagate(False)
 
         left = ctk.CTkFrame(bar, fg_color="transparent")
         left.pack(side="left", padx=16, pady=8)
 
-        self._create_dropdown(left, "Cadastros", {
-            "Produtos": lambda: self.show_view(ProductsView, "products"),
-            "Clientes": lambda: self.show_view(CustomersView, "products"),
-            "Serviços": lambda: self.show_view(ServicesView, "products"),
-            "Equipe / Técnicos": lambda: self.show_view(UsersView, "products"),
-        })
-        self._create_dropdown(left, "Operacional", {
-            "Ordens de Serviço": lambda: self.show_view(OSView, "operational"),
-            "Quadro de OS (Kanban)": lambda: self.show_view(OSBoardView, "operational"),
-            "Orçamentos": lambda: self.show_view(QuotesView, "operational"),
-            "Catálogo Técnico": lambda: self.show_view(CatalogoTecnicoView, "operational"),
-            "Agenda": lambda: self.show_view(ScheduleView, "operational"),
-        })
-        self._create_dropdown(left, "Análise", {
-            "Histórico de Veículos": lambda: self.show_view(HistoryView, "support"),
-            "Alertas de Manutenção": lambda: self.show_view(MaintenanceAlertsView, "support"),
-            "Relatórios": lambda: self.show_view(ReportsView, "support"),
-        })
-        self._create_dropdown(left, "Financeiro", {
-            "Contas a Pagar": lambda: self.show_view(AccountsPayableView, "support"),
-            "Contas a Receber": lambda: self.show_view(AccountsReceivableView, "support"),
-        })
-        self._create_dropdown(left, "Administrativo", {
-            "Importar NF-e": lambda: self.show_view(NFeView, "nfe"),
-            "Impressoras": lambda: self.show_view(PrinterView, "support"),
-        })
+        self._toggle_btn = ctk.CTkButton(
+            left,
+            text=ui.icon_glyph("menu"),
+            width=34,
+            height=34,
+            fg_color="transparent",
+            hover_color=theme.CARD,
+            text_color=theme.TEXT_MUTED,
+            font=theme.font_bold(15),
+            corner_radius=theme.RADIUS,
+            border_width=0,
+            command=self._toggle_sidebar,
+        )
+        self._toggle_btn.pack(side="left", padx=(0, 10))
+
+        self._page_title_label = ctk.CTkLabel(
+            left,
+            text="Dashboard",
+            font=theme.font_bold(15),
+            text_color=theme.TEXT,
+        )
+        self._page_title_label.pack(side="left")
 
         right = ctk.CTkFrame(bar, fg_color="transparent")
-        right.pack(side="right", padx=16, pady=6)
+        right.pack(side="right", padx=20, pady=6)
 
-        user_name = (self.current_user or {}).get("username", "Operador") if self.current_user else "Operador"
+        user_name = (
+            (self.current_user or {}).get("username", "Operador")
+            if self.current_user
+            else "Operador"
+        )
         user_box = ctk.CTkFrame(right, fg_color="transparent")
-        user_box.pack(side="right", padx=(16, 0))
-        ctk.CTkLabel(user_box, text="OPERADOR", font=(theme.FONT_FAMILY, 10, "bold"),
-                     text_color=theme.TEXT_MUTED).pack(anchor="e")
-        ctk.CTkLabel(user_box, text=user_name, font=theme.font_bold(13),
-                     text_color=theme.TEXT).pack(anchor="e")
+        user_box.pack(side="right", padx=(20, 0))
+        ctk.CTkLabel(
+            user_box,
+            text=user_name,
+            font=theme.font_bold(13),
+            text_color=theme.TEXT,
+        ).pack(anchor="e")
+        ctk.CTkLabel(
+            user_box,
+            text="OPERADOR",
+            font=(theme.FONT_FAMILY, 9, "bold"),
+            text_color=theme.TEXT_MUTED,
+        ).pack(anchor="e")
 
         clock_box = ctk.CTkFrame(right, fg_color="transparent")
-        clock_box.pack(side="right", padx=16)
-        self._clock_label = ctk.CTkLabel(clock_box, text="--:--:--", font=theme.font_mono(16),
-                                          text_color=theme.PRIMARY)
+        clock_box.pack(side="right", padx=(0, 4))
+        self._clock_label = ctk.CTkLabel(
+            clock_box,
+            text="--:--:--",
+            font=theme.font_mono(15),
+            text_color=theme.PRIMARY,
+        )
         self._clock_label.pack(anchor="e")
-        ctk.CTkLabel(clock_box, text="HORÁRIO LOCAL", font=(theme.FONT_FAMILY, 10, "bold"),
-                     text_color=theme.TEXT_MUTED).pack(anchor="e")
+        ctk.CTkLabel(
+            clock_box,
+            text="HORÁRIO LOCAL",
+            font=(theme.FONT_FAMILY, 9, "bold"),
+            text_color=theme.TEXT_MUTED,
+        ).pack(anchor="e")
         self._tick_clock()
+
+        # Borda inferior discreta de 1px
+        ctk.CTkFrame(parent, height=1, fg_color=theme.BORDER_SUBTLE, corner_radius=0).pack(
+            side="top", fill="x"
+        )
 
     def _tick_clock(self):
         now = datetime.datetime.now().strftime("%H:%M:%S")
@@ -248,45 +430,29 @@ class MainWindow(ctk.CTk):
             self._clock_label.configure(text=now)
         self.after(1000, self._tick_clock)
 
-    def _create_dropdown(self, parent, label, options: dict):
-        menu = Menu(self, tearoff=0, bg=theme.CARD, fg=theme.TEXT,
-                    activebackground=theme.PRIMARY, activeforeground=theme.PRIMARY_FOREGROUND,
-                    font=(theme.FONT_FAMILY, 12, "bold"), bd=0)
-        
-        num_options = len(options)
-        for i, (item_label, command) in enumerate(options.items()):
-            menu.add_command(label=f"  {item_label}  ", command=command)
-            if i < num_options - 1:
-                menu.add_separator()
-
-        def open_menu():
-            x = btn.winfo_rootx()
-            y = btn.winfo_rooty() + btn.winfo_height()
-            menu.tk_popup(x, y)
-
-        btn = ctk.CTkButton(
-            parent, text=f"{label} ▾", command=open_menu,
-            fg_color="transparent", hover_color=theme.CARD,
-            text_color=theme.TEXT, font=(theme.FONT_FAMILY, 13, "bold"),
-            corner_radius=theme.RADIUS, height=36,
-        )
-        btn.pack(side="left", padx=8)
-        return btn
-
     def show_view(self, view_class, screen_key=None):
-        if self.current_view:
-            self.current_view.destroy()
-        self.current_view = view_class(self.content_frame, self)
-        self.current_view.pack(fill="both", expand=True)
-        if screen_key:
-            self.active_screen = screen_key
-            self._set_active_nav(screen_key)
+        with utils_perf.measure(f"show_view:{screen_key or view_class.__name__}"):
+            if self.current_view:
+                self.current_view.destroy()
+            self.current_view = view_class(self.content_frame, self)
+            self.current_view.pack(fill="both", expand=True)
+
+            resolved_key = self._resolve_screen_key(screen_key, view_class)
+            if resolved_key:
+                self.active_screen = resolved_key
+                self._set_active_nav(resolved_key)
+                title = self._screen_titles.get(resolved_key, view_class.__name__)
+            else:
+                title = view_class.__name__
+
+            if hasattr(self, "_page_title_label") and self._page_title_label.winfo_exists():
+                self._page_title_label.configure(text=title)
 
 
 if __name__ == "__main__":
     app = MainWindow()
     try:
-        app.state('zoomed')
+        app.state("zoomed")
     except Exception:
         pass
     app.mainloop()

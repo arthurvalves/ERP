@@ -27,31 +27,32 @@ class CatalogoTecnicoView(ctk.CTkFrame):
     # UI SETUP
     # ═══════════════════════════════════════════════════
     def _setup_ui(self):
+        from erp_frontend.components import ui
+
         # ── HEADER ──
-        header = ctk.CTkFrame(self, fg_color="transparent")
-        header.pack(fill="x", padx=32, pady=(32, 8))
-
-        ctk.CTkLabel(header, text="📖  CATÁLOGO TÉCNICO",
-                     font=theme.font_title(28), text_color=theme.PRIMARY).pack(side="left")
-
-        ctk.CTkLabel(self, text="Consulte especificações técnicas por veículo • Óleo, Filtros, Velas",
-                     font=theme.font_body(13), text_color=theme.TEXT_MUTED).pack(anchor="w", padx=32, pady=(0, 16))
+        header = ui.PageHeader(
+            self,
+            title="Catálogo Técnico",
+            subtitle="Consulte especificações técnicas por veículo • Óleo, Filtros, Velas",
+        )
+        header.pack(fill="x", padx=theme.SP_6, pady=(theme.SP_5, theme.SP_4))
 
         # ── FILTROS (Cascading Dropdowns) ──
-        filtros_card = ctk.CTkFrame(self, **theme.card_frame_kwargs())
-        filtros_card.pack(fill="x", padx=32, pady=(0, 20))
+        filtros_card = ui.Card(self)
+        filtros_card.pack(fill="x", padx=theme.SP_6, pady=(0, theme.SP_4))
 
         filtros_inner = ctk.CTkFrame(filtros_card, fg_color="transparent")
-        filtros_inner.pack(fill="x", padx=20, pady=16)
+        filtros_inner.pack(fill="x", padx=theme.SP_5, pady=theme.SP_4)
         filtros_inner.grid_columnconfigure((0, 1, 2), weight=1)
 
         # Marca
         f_marca = ctk.CTkFrame(filtros_inner, fg_color="transparent")
-        f_marca.grid(row=0, column=0, sticky="ew", padx=8)
+        f_marca.grid(row=0, column=0, sticky="ew", padx=theme.SP_2)
         ctk.CTkLabel(f_marca, text="🏭  MARCA", font=theme.font_bold(12),
                      text_color=theme.TEXT_MUTED).pack(anchor="w")
         self.combo_marca = ctk.CTkComboBox(
             f_marca, values=["Selecione..."], height=40,
+            corner_radius=theme.RADIUS,
             font=theme.font_body(14), dropdown_font=theme.font_body(14),
             fg_color=theme.INPUT_BG, border_color=theme.SECONDARY,
             button_color=theme.PRIMARY, button_hover_color=theme.PRIMARY_HOVER,
@@ -61,11 +62,12 @@ class CatalogoTecnicoView(ctk.CTkFrame):
 
         # Modelo
         f_modelo = ctk.CTkFrame(filtros_inner, fg_color="transparent")
-        f_modelo.grid(row=0, column=1, sticky="ew", padx=8)
+        f_modelo.grid(row=0, column=1, sticky="ew", padx=theme.SP_2)
         ctk.CTkLabel(f_modelo, text="🚗  MODELO", font=theme.font_bold(12),
                      text_color=theme.TEXT_MUTED).pack(anchor="w")
         self.combo_modelo = ctk.CTkComboBox(
             f_modelo, values=["Selecione a marca primeiro"], height=40,
+            corner_radius=theme.RADIUS,
             font=theme.font_body(14), dropdown_font=theme.font_body(14),
             fg_color=theme.INPUT_BG, border_color=theme.SECONDARY,
             button_color=theme.PRIMARY, button_hover_color=theme.PRIMARY_HOVER,
@@ -75,11 +77,12 @@ class CatalogoTecnicoView(ctk.CTkFrame):
 
         # Versão / Motor
         f_versao = ctk.CTkFrame(filtros_inner, fg_color="transparent")
-        f_versao.grid(row=0, column=2, sticky="ew", padx=8)
+        f_versao.grid(row=0, column=2, sticky="ew", padx=theme.SP_2)
         ctk.CTkLabel(f_versao, text="⚙️  VERSÃO / MOTOR", font=theme.font_bold(12),
                      text_color=theme.TEXT_MUTED).pack(anchor="w")
         self.combo_versao = ctk.CTkComboBox(
             f_versao, values=["Selecione o modelo primeiro"], height=40,
+            corner_radius=theme.RADIUS,
             font=theme.font_body(14), dropdown_font=theme.font_body(14),
             fg_color=theme.INPUT_BG, border_color=theme.SECONDARY,
             button_color=theme.PRIMARY, button_hover_color=theme.PRIMARY_HOVER,
@@ -93,7 +96,7 @@ class CatalogoTecnicoView(ctk.CTkFrame):
             scrollbar_button_color=theme.SECONDARY,
             scrollbar_button_hover_color=theme.PRIMARY
         )
-        self.cards_container.pack(fill="both", expand=True, padx=32, pady=(0, 32))
+        self.cards_container.pack(fill="both", expand=True, padx=theme.SP_6, pady=(0, theme.SP_6))
 
         # Estado vazio inicial
         self._show_empty_state()
@@ -245,9 +248,10 @@ class CatalogoTecnicoView(ctk.CTkFrame):
                              font=theme.font_body(13), text_color=theme.PRIMARY, anchor="w").pack(side="left")
                              
                 if item['referencia_mercado'].upper() != 'N/A' and item['referencia_mercado'].upper() != 'NÃO ESPECIFICADO OFICIALMENTE':
-                    ctk.CTkButton(row, text="🔍 Ver Aplicações", width=100, height=20,
+                    ctk.CTkButton(row, text="🔍 Ver Aplicações", width=120, height=24,
+                                  corner_radius=theme.RADIUS_PILL,
                                   fg_color="transparent", text_color=theme.INFO,
-                                  hover_color=theme.SECONDARY,
+                                  hover_color=theme.CARD_HOVER,
                                   command=lambda r=item['referencia_mercado']: self.open_aplicacoes(r)
                                  ).pack(side="left", padx=(10, 0))
 
@@ -261,14 +265,14 @@ class CatalogoTecnicoView(ctk.CTkFrame):
                 estoque = item['estoque_atual'] or 0
                 if estoque > 0:
                     badge_bg, badge_fg = theme.badge_colors("success")
-                    badge_text = f"🟢  {int(estoque)} em estoque"
+                    badge_text = f"  {int(estoque)} em estoque  "
                 else:
                     badge_bg, badge_fg = theme.badge_colors("danger")
-                    badge_text = "🔴  ZERADO"
+                    badge_text = "  ZERADO  "
 
                 badge = ctk.CTkLabel(estoque_col, text=badge_text,
                                      font=theme.font_bold(11), text_color=badge_fg,
-                                     fg_color=badge_bg, corner_radius=4)
+                                     fg_color=badge_bg, corner_radius=theme.RADIUS_BADGE)
                 badge.pack(anchor="e", pady=(0, 4))
 
                 ctk.CTkLabel(estoque_col, text=item['produto_nome'] or "",

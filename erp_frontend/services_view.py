@@ -35,30 +35,30 @@ class ServiceModal(ctk.CTkToplevel):
 
     def setup_ui(self):
         frame = ctk.CTkFrame(self, **theme.card_frame_kwargs())
-        frame.pack(fill="both", expand=True, padx=20, pady=20)
+        frame.pack(fill="both", expand=True, padx=theme.SP_5, pady=theme.SP_5)
 
-        ctk.CTkLabel(frame, text="Nome do Serviço:", font=theme.font_bold(14), text_color=theme.TEXT).pack(anchor="w", padx=10, pady=(10,0))
-        self.ent_name = ctk.CTkEntry(frame, font=theme.font_body(14), fg_color=theme.INPUT_BG, border_color=theme.SECONDARY, height=40)
-        self.ent_name.pack(fill="x", padx=10, pady=(0, 10))
+        ctk.CTkLabel(frame, text="Nome do Serviço:", font=theme.font_bold(13), text_color=theme.TEXT).pack(anchor="w", padx=theme.SP_4, pady=(theme.SP_4, 2))
+        self.ent_name = ctk.CTkEntry(frame, **theme.entry_kwargs())
+        self.ent_name.pack(fill="x", padx=theme.SP_4, pady=(0, theme.SP_3))
 
-        ctk.CTkLabel(frame, text="SKU / Código:", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(anchor="w", padx=10)
-        self.ent_sku = ctk.CTkEntry(frame, font=theme.font_body(14), fg_color=theme.INPUT_BG, border_color=theme.SECONDARY, height=40)
-        self.ent_sku.pack(fill="x", padx=10, pady=(0, 10))
+        ctk.CTkLabel(frame, text="SKU / Código:", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(anchor="w", padx=theme.SP_4, pady=(0, 2))
+        self.ent_sku = ctk.CTkEntry(frame, **theme.entry_kwargs())
+        self.ent_sku.pack(fill="x", padx=theme.SP_4, pady=(0, theme.SP_3))
 
-        ctk.CTkLabel(frame, text="Preço Padrão (R$):", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(anchor="w", padx=10)
-        self.ent_price = ctk.CTkEntry(frame, font=theme.font_body(14), fg_color=theme.INPUT_BG, border_color=theme.SECONDARY, height=40)
-        self.ent_price.pack(fill="x", padx=10, pady=(0, 10))
+        ctk.CTkLabel(frame, text="Preço Padrão (R$):", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(anchor="w", padx=theme.SP_4, pady=(0, 2))
+        self.ent_price = ctk.CTkEntry(frame, **theme.entry_kwargs())
+        self.ent_price.pack(fill="x", padx=theme.SP_4, pady=(0, theme.SP_3))
 
-        ctk.CTkLabel(frame, text="Categoria:", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(anchor="w", padx=10)
-        self.ent_category = ctk.CTkEntry(frame, font=theme.font_body(14), fg_color=theme.INPUT_BG, border_color=theme.SECONDARY, height=40)
-        self.ent_category.pack(fill="x", padx=10, pady=(0, 10))
+        ctk.CTkLabel(frame, text="Categoria:", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(anchor="w", padx=theme.SP_4, pady=(0, 2))
+        self.ent_category = ctk.CTkEntry(frame, **theme.entry_kwargs())
+        self.ent_category.pack(fill="x", padx=theme.SP_4, pady=(0, theme.SP_3))
 
-        ctk.CTkLabel(frame, text="Descrição:", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(anchor="w", padx=10)
-        self.ent_description = ctk.CTkEntry(frame, font=theme.font_body(14), fg_color=theme.INPUT_BG, border_color=theme.SECONDARY, height=40)
-        self.ent_description.pack(fill="x", padx=10, pady=(0, 20))
+        ctk.CTkLabel(frame, text="Descrição:", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(anchor="w", padx=theme.SP_4, pady=(0, 2))
+        self.ent_description = ctk.CTkEntry(frame, **theme.entry_kwargs())
+        self.ent_description.pack(fill="x", padx=theme.SP_4, pady=(0, theme.SP_5))
 
-        btn_save = ctk.CTkButton(frame, text="✅ SALVAR", command=self.save, height=44, **theme.btn_primary(font=theme.font_bold(16)))
-        btn_save.pack(fill="x", padx=10, ipady=5, pady=(0,10))
+        btn_save = ctk.CTkButton(frame, text="✅ SALVAR", command=self.save, height=44, **theme.btn_primary(font=theme.font_bold(15)))
+        btn_save.pack(fill="x", padx=theme.SP_4, pady=(0, theme.SP_4))
 
     def load_data(self):
         from erp_backend.utils.db import fetchone
@@ -110,24 +110,24 @@ class ServicesView(ctk.CTkFrame):
         
         # Header
         header = ui.PageHeader(self, title="Serviços (Mão de Obra)", subtitle="Gerencie os serviços oferecidos e tabelas de preço")
-        header.pack(fill="x", padx=20, pady=(20, 10))
-        
-        btn_new = ctk.CTkButton(header.actions_frame, text="Novo Serviço", command=self.new_service, **theme.btn_primary())
-        btn_new.pack(side="left", padx=5)
-        
+        header.pack(fill="x", padx=theme.SP_6, pady=(theme.SP_5, theme.SP_4))
+
+        btn_new = ctk.CTkButton(header.actions_frame, text="Novo Serviço", command=self.new_service, height=38, **theme.btn_primary())
+        btn_new.pack(side="left")
+
         # Card & Table
         card = ui.Card(self)
-        card.pack(fill="both", expand=True, padx=20, pady=10)
-        
+        card.pack(fill="both", expand=True, padx=theme.SP_6, pady=(0, theme.SP_6))
+
         search_frame = ctk.CTkFrame(card, fg_color="transparent")
-        search_frame.pack(fill="x", padx=15, pady=15)
-        
+        search_frame.pack(fill="x", padx=theme.SP_5, pady=(theme.SP_4, theme.SP_3))
+
         self.search_entry = ui.SearchEntry(search_frame, on_search=lambda v: self.load_data(), placeholder_text="Buscar por nome de serviço ou código...")
         self.search_entry.pack(side="left", fill="x", expand=True)
-        
+
         # Empty State
         self.empty_state = ui.EmptyState(card, icon="wrench", title="Nenhum serviço encontrado")
-        
+
         # Table
         columns = ("NOME DO SERVIÇO", "SKU", "CATEGORIA", "PREÇO PADRÃO")
         self.table = TableComponent(card, columns)
@@ -135,7 +135,7 @@ class ServicesView(ctk.CTkFrame):
         self.table.column("SKU", width=150)
         self.table.column("CATEGORIA", width=200)
         self.table.column("PREÇO PADRÃO", width=150)
-        self.table.pack(fill="both", expand=True, padx=15, pady=(0, 15))
+        self.table.pack(fill="both", expand=True, padx=theme.SP_5, pady=(0, theme.SP_5))
         self.table.bind("<Double-1>", lambda e: self.edit_selected())
 
     def load_data(self):

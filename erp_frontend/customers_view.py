@@ -16,47 +16,73 @@ class CustomersView(ctk.CTkFrame):
 
     def setup_ui(self):
         from erp_frontend.components import ui
-        
+
         # Header
         header = ui.PageHeader(self, title="Clientes", subtitle="Gerencie seus clientes e frotas")
-        header.pack(fill="x", padx=20, pady=(20, 10))
-        
-        btn_new = ctk.CTkButton(header.actions_frame, text="Novo Cliente", command=self.new_customer, **theme.btn_primary())
-        btn_new.pack(side="left", padx=5)
-        
-        btn_vehicles = ctk.CTkButton(header.actions_frame, text="Ver Veículos", command=self.view_customer_vehicles, **theme.btn_secondary())
-        btn_vehicles.pack(side="left", padx=5)
+        header.pack(fill="x", padx=theme.SP_6, pady=(theme.SP_5, theme.SP_3))
 
-        # Card & Table
-        card = ui.Card(self)
-        card.pack(fill="both", expand=True, padx=20, pady=10)
-        
-        search_frame = ctk.CTkFrame(card, fg_color="transparent")
-        search_frame.pack(fill="x", padx=15, pady=15)
-        
-        self.search_entry = ui.SearchEntry(search_frame, on_search=lambda v: self.load_data(), placeholder_text="Buscar por nome, CPF ou CNPJ...")
+        btn_new = ctk.CTkButton(
+            header.actions_frame,
+            text="Novo Cliente",
+            command=self.new_customer,
+            height=38,
+            width=136,
+            **theme.btn_primary(),
+        )
+        btn_new.pack(side="left", padx=(0, theme.SP_2))
+
+        btn_vehicles = ctk.CTkButton(
+            header.actions_frame,
+            text="Ver Veículos",
+            command=self.view_customer_vehicles,
+            height=38,
+            width=130,
+            **theme.btn_secondary(),
+        )
+        btn_vehicles.pack(side="left")
+
+        # Main Card & Table
+        self.card = ui.Card(self)
+        self.card.pack(fill="both", expand=True, padx=theme.SP_6, pady=(0, theme.SP_2))
+
+        search_frame = ctk.CTkFrame(self.card, fg_color="transparent", corner_radius=0)
+        search_frame.pack(fill="x", padx=theme.SP_5, pady=(theme.SP_4, theme.SP_3))
+
+        self.search_entry = ui.SearchEntry(
+            search_frame,
+            on_search=lambda v: self.load_data(),
+            placeholder_text="Buscar por nome, CPF ou CNPJ...",
+        )
         self.search_entry.pack(side="left", fill="x", expand=True)
-        
+
         # Empty State
-        self.empty_state = ui.EmptyState(card, icon="user", title="Nenhum cliente encontrado")
-        
-        # Table
+        self.empty_state = ui.EmptyState(self.card, icon="user", title="Nenhum cliente encontrado")
+
+        # Table wrapper
+        self.table_frame = ctk.CTkFrame(self.card, fg_color="transparent", corner_radius=0)
+        self.table_frame.pack(fill="both", expand=True, padx=theme.SP_5, pady=(0, theme.SP_4))
+
         columns = ("NOME / RAZÃO SOCIAL", "CPF / CNPJ", "TELEFONE", "EMAIL", "ENDEREÇO")
-        self.table = TableComponent(card, columns, style="Customers.Treeview")
-        self.table.column("NOME / RAZÃO SOCIAL", width=350, anchor="w")
-        self.table.column("CPF / CNPJ", width=180)
-        self.table.column("TELEFONE", width=150)
+        self.table = TableComponent(self.table_frame, columns, style="Customers.Treeview")
+        self.table.column("NOME / RAZÃO SOCIAL", width=300, anchor="w")
+        self.table.column("CPF / CNPJ", width=165, anchor="w")
+        self.table.column("TELEFONE", width=145, anchor="w")
         self.table.column("EMAIL", width=200, anchor="w")
-        self.table.column("ENDEREÇO", width=400, anchor="w")
-        
-        self.table.pack(fill="both", expand=True, padx=15, pady=(0, 15))
+        self.table.column("ENDEREÇO", width=320, anchor="w")
+
+        self.table.pack(fill="both", expand=True)
         self.table.bind("<Double-1>", lambda e: self.edit_selected())
         self.table.bind("<Button-3>", self._show_context_menu)
         self._create_context_menu()
 
-        footer = ctk.CTkFrame(self, height=30, fg_color="transparent")
-        footer.pack(side="bottom", fill="x", padx=20, pady=(0, 10))
-        ctk.CTkLabel(footer, text="Atalhos: F2 Editar | F5 Atualizar | Del Excluir", font=theme.font_body(11), text_color=theme.TEXT_MUTED).pack(pady=5)
+        footer = ctk.CTkFrame(self, height=28, fg_color="transparent", corner_radius=0)
+        footer.pack(side="bottom", fill="x", padx=theme.SP_6, pady=(0, theme.SP_2))
+        ctk.CTkLabel(
+            footer,
+            text="Atalhos: F2 Editar  |  F5 Atualizar  |  Del Excluir",
+            font=theme.font_body(11),
+            text_color=theme.TEXT_MUTED,
+        ).pack(pady=2)
 
     def bind_shortcuts(self):
         self.app_window.bind("<F2>", lambda e: self.edit_selected())
@@ -98,12 +124,12 @@ class CustomersView(ctk.CTkFrame):
 
         customers = customer_service.search_customers(search_term)
         if not customers:
-            self.table.pack_forget()
+            self.table_frame.pack_forget()
             self.empty_state.pack(fill="both", expand=True, pady=40)
             return
-            
+
         self.empty_state.pack_forget()
-        self.table.pack(fill="both", expand=True, padx=15, pady=(0, 15))
+        self.table_frame.pack(fill="both", expand=True, padx=theme.SP_5, pady=(0, theme.SP_4))
         for customer in customers:
             self.table.insert("", "end", iid=str(customer.id), values=(
                 customer.nome_razao_social,

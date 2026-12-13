@@ -15,17 +15,17 @@ class MaintenanceAlertsView(ctk.CTkFrame):
         from erp_frontend.components import ui
         
         header = ui.PageHeader(self, title="Alertas de Manutenção", subtitle="Monitoramento preventivo da frota dos clientes")
-        header.pack(fill="x", padx=20, pady=(20, 10))
+        header.pack(fill="x", padx=theme.SP_6, pady=(theme.SP_5, theme.SP_4))
 
-        btn_notify = ctk.CTkButton(header.actions_frame, text="Notificar Cliente", command=self.notify_customer, **theme.btn_primary())
-        btn_notify.pack(side="left", padx=5)
+        btn_notify = ctk.CTkButton(header.actions_frame, text="Notificar Cliente", command=self.notify_customer, height=38, **theme.btn_primary())
+        btn_notify.pack(side="left", padx=(0, theme.SP_3))
 
-        btn_refresh = ctk.CTkButton(header.actions_frame, text="Atualizar", command=self.load_data, **theme.btn_secondary())
-        btn_refresh.pack(side="left", padx=5)
+        btn_refresh = ctk.CTkButton(header.actions_frame, text="Atualizar", command=self.load_data, height=38, **theme.btn_secondary())
+        btn_refresh.pack(side="left")
 
         card = ui.Card(self)
-        card.pack(fill="both", expand=True, padx=20, pady=10)
-        
+        card.pack(fill="both", expand=True, padx=theme.SP_6, pady=(0, theme.SP_6))
+
         self.empty_state = ui.EmptyState(card, icon="warning", title="Nenhum alerta de manutenção no momento")
 
         columns = ("PLACA", "VEÍCULO", "CLIENTE", "TIPO DE REVISÃO", "KM ATUAL", "KM ÚLTIMA", "STATUS")
@@ -37,8 +37,8 @@ class MaintenanceAlertsView(ctk.CTkFrame):
         self.table.column("KM ATUAL", width=100)
         self.table.column("KM ÚLTIMA", width=100)
         self.table.column("STATUS", width=150)
-        self.table.pack(fill="both", expand=True, padx=15, pady=15)
-        self.table.tag_configure("due", foreground=theme.DANGER, font=(theme.FONT_FAMILY, 12, "bold"))
+        self.table.pack(fill="both", expand=True, padx=theme.SP_5, pady=theme.SP_5)
+        self.table.tag_configure("due", foreground=theme.BADGE_DANGER_FG, font=theme.font_bold(12))
 
     def load_data(self):
         for item in self.table.get_children():

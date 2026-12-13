@@ -30,27 +30,32 @@ class CustomerVehiclesModal(ctk.CTkToplevel):
         ui_effects.fade_out_and_destroy(self)
 
     def setup_ui(self):
+        from erp_frontend.components import ui
+
         main_frame = ctk.CTkFrame(self, fg_color="transparent")
-        main_frame.pack(fill="both", expand=True, padx=20, pady=20)
+        main_frame.pack(fill="both", expand=True, padx=theme.SP_5, pady=theme.SP_5)
 
         actions_frame = ctk.CTkFrame(main_frame, fg_color="transparent")
-        actions_frame.pack(fill="x", pady=(0, 10))
+        actions_frame.pack(fill="x", pady=(0, theme.SP_3))
 
-        btn_new = ctk.CTkButton(actions_frame, text="🚗 NOVO VEÍCULO", command=self.new_vehicle, **theme.btn_primary())
-        btn_new.pack(side="left", padx=5)
+        btn_new = ctk.CTkButton(actions_frame, text="🚗 NOVO VEÍCULO", command=self.new_vehicle, height=38, **theme.btn_primary())
+        btn_new.pack(side="left", padx=(0, theme.SP_3))
 
-        btn_edit = ctk.CTkButton(actions_frame, text="✏️ EDITAR VEÍCULO", command=self.edit_selected_vehicle, **theme.btn_secondary())
-        btn_edit.pack(side="left", padx=5)
+        btn_edit = ctk.CTkButton(actions_frame, text="✏️ EDITAR VEÍCULO", command=self.edit_selected_vehicle, height=38, **theme.btn_secondary())
+        btn_edit.pack(side="left")
+
+        card = ui.Card(main_frame)
+        card.pack(fill="both", expand=True)
 
         columns = ("PLACA", "MARCA", "MODELO", "ANO", "COR", "KM ATUAL")
-        self.table = TableComponent(main_frame, columns)
+        self.table = TableComponent(card, columns)
         self.table.column("PLACA", width=120)
         self.table.column("MARCA", width=150, anchor="w")
         self.table.column("MODELO", width=180, anchor="w")
         self.table.column("ANO", width=80)
         self.table.column("COR", width=100)
         self.table.column("KM ATUAL", width=120)
-        self.table.pack(fill="both", expand=True)
+        self.table.pack(fill="both", expand=True, padx=theme.SP_3, pady=theme.SP_3)
         self.table.bind("<Double-1>", lambda e: self.edit_selected_vehicle())
 
     def load_vehicles(self):

@@ -30,63 +30,149 @@ class NFeView(ctk.CTkFrame):
 
     def setup_ui(self):
         from erp_frontend.components import ui
-        
-        # Step Indicator
+
+        # Top horizontal stepper bar
         self.step_frame = ctk.CTkFrame(self, fg_color="transparent")
-        self.step_frame.pack(fill="x", padx=20, pady=(20, 0))
-        
-        self.lbl_step1 = ctk.CTkLabel(self.step_frame, text="1. SELECIONAR", font=theme.font_bold(14), text_color=theme.PRIMARY)
-        self.lbl_step1.pack(side="left", padx=(0, 20))
-        self.lbl_step2 = ctk.CTkLabel(self.step_frame, text="2. VALIDAR E SIMULAR", font=theme.font_body(14), text_color=theme.TEXT_MUTED)
-        self.lbl_step2.pack(side="left", padx=20)
-        self.lbl_step3 = ctk.CTkLabel(self.step_frame, text="3. IMPORTAR", font=theme.font_body(14), text_color=theme.TEXT_MUTED)
-        self.lbl_step3.pack(side="left", padx=20)
+        self.step_frame.pack(fill="x", padx=theme.SP_6, pady=(theme.SP_5, theme.SP_3))
 
-        # Header Info
+        self.lbl_step1 = ctk.CTkLabel(
+            self.step_frame,
+            text="1. SELECIONAR",
+            font=theme.font_bold(13),
+            text_color=theme.PRIMARY,
+        )
+        self.lbl_step1.pack(side="left", padx=(0, theme.SP_6))
+        self.lbl_step2 = ctk.CTkLabel(
+            self.step_frame,
+            text="2. VALIDAR E SIMULAR",
+            font=theme.font_body(13),
+            text_color=theme.TEXT_MUTED,
+        )
+        self.lbl_step2.pack(side="left", padx=(0, theme.SP_6))
+        self.lbl_step3 = ctk.CTkLabel(
+            self.step_frame,
+            text="3. IMPORTAR",
+            font=theme.font_body(13),
+            text_color=theme.TEXT_MUTED,
+        )
+        self.lbl_step3.pack(side="left")
+
+        # Header Card ("Validação de NF-e")
         self.header = ui.Card(self)
-        self.header.pack(fill="x", padx=20, pady=10)
-        
-        info_top = ctk.CTkFrame(self.header, fg_color="transparent")
-        info_top.pack(fill="x", padx=15, pady=15)
-        
-        title = ctk.CTkLabel(info_top, text="Validação de NF-e", font=theme.font_heading(20), text_color=theme.TEXT)
-        title.pack(side="left")
-        
-        btn_select = ctk.CTkButton(info_top, text="Selecionar XML", command=self.select_file, **theme.btn_primary())
-        btn_select.pack(side="right")
-        
-        self.lbl_fornecedor = ctk.CTkLabel(self.header, text="FORNECEDOR: --", font=theme.font_body(12), text_color=theme.TEXT_MUTED)
-        self.lbl_fornecedor.pack(anchor="w", padx=15)
-        self.lbl_chave = ctk.CTkLabel(self.header, text="CHAVE: --", font=theme.font_body(12), text_color=theme.TEXT_MUTED)
-        self.lbl_chave.pack(anchor="w", padx=15)
-        self.lbl_totais = ctk.CTkLabel(self.header, text="EMISSÃO: --  |  TOTAL: --", font=theme.font_body(12), text_color=theme.TEXT_MUTED)
-        self.lbl_totais.pack(anchor="w", padx=15, pady=(0, 15))
+        self.header.pack(fill="x", padx=theme.SP_6, pady=(0, theme.SP_4))
 
-        # Stats
+        header_body = ctk.CTkFrame(self.header, fg_color="transparent")
+        header_body.pack(fill="x", padx=theme.SP_5, pady=theme.SP_4)
+
+        header_left = ctk.CTkFrame(header_body, fg_color="transparent")
+        header_left.pack(side="left", fill="both", expand=True)
+
+        title = ctk.CTkLabel(
+            header_left,
+            text="Validação de NF-e",
+            font=theme.font_heading(20),
+            text_color=theme.TEXT,
+            anchor="w",
+        )
+        title.pack(anchor="w", pady=(0, theme.SP_1))
+
+        self.lbl_fornecedor = ctk.CTkLabel(
+            header_left,
+            text="FORNECEDOR: --",
+            font=theme.font_body(12),
+            text_color=theme.TEXT_MUTED,
+            anchor="w",
+        )
+        self.lbl_fornecedor.pack(anchor="w")
+
+        self.lbl_chave = ctk.CTkLabel(
+            header_left,
+            text="CHAVE: --",
+            font=theme.font_body(12),
+            text_color=theme.TEXT_MUTED,
+            anchor="w",
+        )
+        self.lbl_chave.pack(anchor="w")
+
+        self.lbl_totais = ctk.CTkLabel(
+            header_left,
+            text="EMISSÃO: --  |  TOTAL: --",
+            font=theme.font_bold(12),
+            text_color=theme.TEXT_MUTED,
+            anchor="w",
+        )
+        self.lbl_totais.pack(anchor="w", pady=(2, 0))
+
+        header_right = ctk.CTkFrame(header_body, fg_color="transparent")
+        header_right.pack(side="right", anchor="center", padx=(theme.SP_4, 0))
+
+        self.btn_select = ctk.CTkButton(
+            header_right,
+            text="Selecionar XML",
+            command=self.select_file,
+            height=44,
+            width=170,
+            **theme.btn_primary(font=theme.font_bold(14)),
+        )
+        self.btn_select.pack(anchor="center")
+
+        # 4 StatCards Row
         stats_frame = ctk.CTkFrame(self, fg_color="transparent")
-        stats_frame.pack(fill="x", padx=20, pady=5)
-        
-        self.stat_items = ui.StatCard(stats_frame, title="Total de Itens", value="0", icon="box")
-        self.stat_items.pack(side="left", fill="x", expand=True, padx=(0, 5))
-        
-        self.stat_stock = ui.StatCard(stats_frame, title="Impacto Estoque", value="+0 un", icon="trending-up")
-        self.stat_stock.pack(side="left", fill="x", expand=True, padx=(5, 5))
-        
-        self.stat_new = ui.StatCard(stats_frame, title="Novos Produtos", value="0", icon="plus")
-        self.stat_new.pack(side="left", fill="x", expand=True, padx=(5, 5))
-        
-        self.stat_div = ui.StatCard(stats_frame, title="Divergências", value="0", icon="warning")
-        self.stat_div.pack(side="left", fill="x", expand=True, padx=(5, 0))
+        stats_frame.pack(fill="x", padx=theme.SP_6, pady=(0, theme.SP_4))
 
-        # Table
+        self.stat_items = ui.StatCard(
+            stats_frame,
+            title="TOTAL DE ITENS",
+            value="0",
+            icon="box",
+            accent_color=theme.PRIMARY,
+        )
+        self.stat_items.pack(side="left", fill="x", expand=True, padx=(0, theme.SP_3))
+
+        self.stat_stock = ui.StatCard(
+            stats_frame,
+            title="IMPACTO ESTOQUE",
+            value="+0,00 un",
+            icon="trending-up",
+            accent_color=theme.SUCCESS,
+        )
+        self.stat_stock.pack(side="left", fill="x", expand=True, padx=(0, theme.SP_3))
+
+        self.stat_new = ui.StatCard(
+            stats_frame,
+            title="NOVOS PRODUTOS",
+            value="0",
+            icon="plus",
+            accent_color=theme.INFO,
+        )
+        self.stat_new.pack(side="left", fill="x", expand=True, padx=(0, theme.SP_3))
+
+        self.stat_div = ui.StatCard(
+            stats_frame,
+            title="DIVERGÊNCIAS",
+            value="0",
+            icon="warning",
+            accent_color=theme.DANGER,
+        )
+        self.stat_div.pack(side="left", fill="x", expand=True)
+
+        # Main Table Card
         self.card = ui.Card(self)
-        self.card.pack(fill="both", expand=True, padx=20, pady=10)
-        
-        self.empty_state = ui.EmptyState(self.card, icon="file", title="Nenhuma nota fiscal selecionada")
+        self.card.pack(fill="both", expand=True, padx=theme.SP_6, pady=(0, theme.SP_6))
+
+        self.table_container = ctk.CTkFrame(self.card, fg_color="transparent")
+        self.table_container.pack(fill="both", expand=True, padx=theme.SP_4, pady=(theme.SP_4, theme.SP_2))
+
+        self.empty_state = ui.EmptyState(
+            self.table_container,
+            icon="file",
+            title="Nenhuma nota fiscal selecionada",
+            subtitle="Clique em 'Selecionar XML' ou pressione F5 para carregar uma NF-e.",
+        )
         self.empty_state.pack(fill="both", expand=True, pady=40)
 
         columns = ("PRODUTO", "CATEGORIA", "CÓDIGO", "QTD", "CUSTO UN.", "CUSTO TOT.", "STATUS", "CONF.")
-        self.table = TableComponent(self.card, columns)
+        self.table = TableComponent(self.table_container, columns)
         self.table.column("PRODUTO", width=300, anchor="w")
         self.table.column("CATEGORIA", width=150, anchor="w")
         self.table.column("CÓDIGO", width=100)
@@ -99,20 +185,48 @@ class NFeView(ctk.CTkFrame):
         self.table.tag_configure("ok", foreground=theme.SUCCESS)
         self.table.tag_configure("novo", foreground=theme.PRIMARY)
         self.table.tag_configure("divergente", foreground=theme.DANGER)
-        self.table.tag_configure("revisao", foreground=theme.WARNING)
+        self.table.tag_configure("revisao", foreground=theme.DANGER)
 
         self.table.bind("<Double-1>", lambda e: self.edit_item())
         self.table.bind("<Return>", lambda e: self.edit_item())
 
-        self.footer = ctk.CTkFrame(self, fg_color="transparent")
-        self.footer.pack(fill="x", padx=20, pady=(0, 20))
+        # Bottom-right pill action buttons inside the main Card
+        self.footer = ctk.CTkFrame(self.card, fg_color="transparent")
+        self.footer.pack(fill="x", padx=theme.SP_4, pady=(theme.SP_2, theme.SP_4))
 
-        self.btn_import = ctk.CTkButton(self.footer, text="Importar Estoque", command=self.import_nfe, state="disabled", **theme.btn_success())
-        self.btn_import.pack(side="right", padx=10)
+        self.btn_import = ctk.CTkButton(
+            self.footer,
+            text="Importar Estoque",
+            command=self.import_nfe,
+            state="disabled",
+            height=40,
+            width=180,
+            **theme.btn_success(),
+        )
+        self.btn_import.pack(side="right", padx=(theme.SP_3, 0))
 
-        self.btn_simulate = ctk.CTkButton(self.footer, text="[F9] SIMULAR IMPACTO", command=self.run_simulation, state="disabled",
-                                           **theme.btn_primary(font=theme.font_bold(16)))
-        self.btn_simulate.pack(side="right", padx=10)
+        self.btn_simulate = ctk.CTkButton(
+            self.footer,
+            text="[F9] SIMULAR IMPACTO",
+            command=self.run_simulation,
+            state="disabled",
+            height=40,
+            width=210,
+            **theme.btn_primary(font=theme.font_bold(14)),
+        )
+        self.btn_simulate.pack(side="right")
+
+    def _update_stepper(self, active_step: int):
+        steps = [
+            (1, self.lbl_step1),
+            (2, self.lbl_step2),
+            (3, self.lbl_step3),
+        ]
+        for idx, lbl in steps:
+            if idx == active_step:
+                lbl.configure(text_color=theme.PRIMARY, font=theme.font_bold(13))
+            else:
+                lbl.configure(text_color=theme.TEXT_MUTED, font=theme.font_body(13))
 
 
     def edit_item(self):
@@ -254,11 +368,10 @@ class NFeView(ctk.CTkFrame):
                 self.btn_simulate.configure(state="disabled")
                 self.btn_import.configure(state="disabled")
 
-                self.lbl_step1.configure(text_color=theme.TEXT_MUTED, font=theme.font_body(14))
-                self.lbl_step2.configure(text_color=theme.PRIMARY, font=theme.font_bold(14))
-                
+                self._update_stepper(2)
+
                 self.empty_state.pack_forget()
-                self.table.pack(fill="both", expand=True, padx=15, pady=(0, 15))
+                self.table.pack(fill="both", expand=True)
 
                 self.run_validation()
             except Exception as e:
@@ -272,16 +385,16 @@ class NFeView(ctk.CTkFrame):
             return
 
         self.stat_items.lbl_value.configure(text=str(self.simulated_stats.get('items', 0)))
-        self.stat_stock.lbl_value.configure(text=f"+{self.simulated_stats.get('stock', 0):.2f} un")
+        stock_str = f"+{self.simulated_stats.get('stock', 0):.2f} un".replace(".", ",")
+        self.stat_stock.lbl_value.configure(text=stock_str)
         self.stat_new.lbl_value.configure(text=str(self.simulated_stats.get('new', 0)))
         self.stat_div.lbl_value.configure(text=str(self.simulated_stats.get('div', 0)))
 
         self.step = 3
         self.btn_import.configure(state="normal")
         self.btn_simulate.configure(state="disabled")
-        
-        self.lbl_step2.configure(text_color=theme.TEXT_MUTED, font=theme.font_body(14))
-        self.lbl_step3.configure(text_color=theme.PRIMARY, font=theme.font_bold(14))
+
+        self._update_stepper(3)
         
         from erp_frontend.components import ui_effects
         ui_effects.show_toast(self, "Simulação concluída! Clique em 'Importar Estoque' para confirmar.", "info", duration=5000)
@@ -347,4 +460,19 @@ class NFeView(ctk.CTkFrame):
     def reset_state(self):
         self.current_xml_content = None
         self.current_parsed_data = None
+        self.simulated_stats = {}
         self.step = 0
+        self._update_stepper(1)
+        self.lbl_fornecedor.configure(text="FORNECEDOR: --", text_color=theme.TEXT_MUTED)
+        self.lbl_chave.configure(text="CHAVE: --", text_color=theme.TEXT_MUTED)
+        self.lbl_totais.configure(text="EMISSÃO: --  |  TOTAL: --", text_color=theme.TEXT_MUTED)
+        self.stat_items.lbl_value.configure(text="0")
+        self.stat_stock.lbl_value.configure(text="+0,00 un")
+        self.stat_new.lbl_value.configure(text="0")
+        self.stat_div.lbl_value.configure(text="0")
+        for item in self.table.get_children():
+            self.table.delete(item)
+        self.table.pack_forget()
+        self.empty_state.pack(fill="both", expand=True, pady=40)
+        self.btn_simulate.configure(state="disabled")
+        self.btn_import.configure(state="disabled")

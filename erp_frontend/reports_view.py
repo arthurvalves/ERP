@@ -13,22 +13,42 @@ class ReportsView(ctk.CTkFrame):
         self.load_productivity_report()
 
     def setup_ui(self):
-        self.tab_view = ctk.CTkTabview(self, fg_color=theme.CARD_ALT,
-                                        segmented_button_selected_color=theme.PRIMARY,
-                                        segmented_button_selected_hover_color=theme.PRIMARY_HOVER,
-                                        segmented_button_unselected_color=theme.CARD,
-                                        text_color=theme.TEXT)
-        self.tab_view.pack(fill="both", expand=True, padx=10, pady=10)
+        self.tab_view = ctk.CTkTabview(
+            self,
+            fg_color=theme.CARD_ALT,
+            corner_radius=theme.RADIUS_CARD,
+            border_width=1,
+            border_color=theme.BORDER_SUBTLE,
+            segmented_button_fg_color=theme.CARD_ALT,
+            segmented_button_selected_color=theme.PRIMARY,
+            segmented_button_selected_hover_color=theme.PRIMARY_HOVER,
+            segmented_button_unselected_color=theme.CARD,
+            segmented_button_unselected_hover_color=theme.CARD_HOVER,
+            text_color=theme.TEXT,
+            command=self._on_tab_change,
+        )
+        self.tab_view.pack(fill="both", expand=True, padx=theme.SP_6, pady=theme.SP_5)
 
         self.tab_productivity = self.tab_view.add("Produtividade por Técnico")
         self.tab_suggestions = self.tab_view.add("Sugestão de Compras")
         self.tab_sales = self.tab_view.add("Vendas por Período")
         self.tab_abc = self.tab_view.add("Curva ABC (Estoque/Vendas)")
 
+        self._built_tabs = set()
         self.setup_productivity_tab()
-        self.setup_suggestions_tab()
-        self.setup_sales_tab()
-        self.setup_abc_tab()
+        self._built_tabs.add("Produtividade por Técnico")
+
+    def _on_tab_change(self):
+        current = self.tab_view.get()
+        if current in self._built_tabs:
+            return
+        if current == "Sugestão de Compras":
+            self.setup_suggestions_tab()
+        elif current == "Vendas por Período":
+            self.setup_sales_tab()
+        elif current == "Curva ABC (Estoque/Vendas)":
+            self.setup_abc_tab()
+        self._built_tabs.add(current)
 
     def setup_productivity_tab(self):
         from erp_frontend.components import ui
@@ -44,16 +64,16 @@ class ReportsView(ctk.CTkFrame):
         date_frame.pack(side="left")
 
         ctk.CTkLabel(date_frame, text="De:", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(side="left", padx=(10, 5))
-        self.prod_start_date = ctk.CTkEntry(date_frame, width=100, font=theme.font_body(12), fg_color=theme.CARD, border_color=theme.SECONDARY)
+        self.prod_start_date = ctk.CTkEntry(date_frame, width=110, **theme.entry_kwargs(height=36, font=theme.font_body(12)))
         self.prod_start_date.insert(0, start_of_month.strftime('%d/%m/%Y'))
         self.prod_start_date.pack(side="left")
 
         ctk.CTkLabel(date_frame, text="Até:", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(side="left", padx=(10, 5))
-        self.prod_end_date = ctk.CTkEntry(date_frame, width=100, font=theme.font_body(12), fg_color=theme.CARD, border_color=theme.SECONDARY)
+        self.prod_end_date = ctk.CTkEntry(date_frame, width=110, **theme.entry_kwargs(height=36, font=theme.font_body(12)))
         self.prod_end_date.insert(0, today.strftime('%d/%m/%Y'))
         self.prod_end_date.pack(side="left")
 
-        btn_generate = ctk.CTkButton(date_frame, text="Gerar", command=self.load_productivity_report, **theme.btn_primary())
+        btn_generate = ctk.CTkButton(date_frame, text="Gerar", command=self.load_productivity_report, height=36, **theme.btn_primary())
         btn_generate.pack(side="left", padx=10)
 
         card = ui.Card(tab)
@@ -113,16 +133,16 @@ class ReportsView(ctk.CTkFrame):
         date_frame.pack(side="left")
 
         ctk.CTkLabel(date_frame, text="De:", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(side="left", padx=(10, 5))
-        self.sales_start_date = ctk.CTkEntry(date_frame, width=100, font=theme.font_body(12), fg_color=theme.CARD, border_color=theme.SECONDARY)
+        self.sales_start_date = ctk.CTkEntry(date_frame, width=110, **theme.entry_kwargs(height=36, font=theme.font_body(12)))
         self.sales_start_date.insert(0, start_of_month.strftime('%d/%m/%Y'))
         self.sales_start_date.pack(side="left")
 
         ctk.CTkLabel(date_frame, text="Até:", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(side="left", padx=(10, 5))
-        self.sales_end_date = ctk.CTkEntry(date_frame, width=100, font=theme.font_body(12), fg_color=theme.CARD, border_color=theme.SECONDARY)
+        self.sales_end_date = ctk.CTkEntry(date_frame, width=110, **theme.entry_kwargs(height=36, font=theme.font_body(12)))
         self.sales_end_date.insert(0, today.strftime('%d/%m/%Y'))
         self.sales_end_date.pack(side="left")
 
-        btn_generate = ctk.CTkButton(date_frame, text="Gerar", command=self.load_sales_report, **theme.btn_primary())
+        btn_generate = ctk.CTkButton(date_frame, text="Gerar", command=self.load_sales_report, height=36, **theme.btn_primary())
         btn_generate.pack(side="left", padx=10)
 
         card = ui.Card(tab)
@@ -322,16 +342,16 @@ class ReportsView(ctk.CTkFrame):
         date_frame.pack(side="left")
 
         ctk.CTkLabel(date_frame, text="De:", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(side="left", padx=(10, 5))
-        self.abc_start_date = ctk.CTkEntry(date_frame, width=100, font=theme.font_body(12), fg_color=theme.CARD, border_color=theme.SECONDARY)
+        self.abc_start_date = ctk.CTkEntry(date_frame, width=110, **theme.entry_kwargs(height=36, font=theme.font_body(12)))
         self.abc_start_date.insert(0, start_of_month.strftime('%d/%m/%Y'))
         self.abc_start_date.pack(side="left")
 
         ctk.CTkLabel(date_frame, text="Até:", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(side="left", padx=(10, 5))
-        self.abc_end_date = ctk.CTkEntry(date_frame, width=100, font=theme.font_body(12), fg_color=theme.CARD, border_color=theme.SECONDARY)
+        self.abc_end_date = ctk.CTkEntry(date_frame, width=110, **theme.entry_kwargs(height=36, font=theme.font_body(12)))
         self.abc_end_date.insert(0, today.strftime('%d/%m/%Y'))
         self.abc_end_date.pack(side="left")
 
-        btn_generate = ctk.CTkButton(date_frame, text="Gerar Curva ABC", command=self.load_abc_report, **theme.btn_primary())
+        btn_generate = ctk.CTkButton(date_frame, text="Gerar Curva ABC", command=self.load_abc_report, height=36, **theme.btn_primary())
         btn_generate.pack(side="left", padx=10)
 
         card = ui.Card(tab)

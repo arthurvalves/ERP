@@ -16,24 +16,24 @@ class QuotesView(ctk.CTkFrame):
         from erp_frontend.components import ui
         
         header = ui.PageHeader(self, title="Orçamentos", subtitle="Crie e gerencie propostas comerciais")
-        header.pack(fill="x", padx=20, pady=(20, 10))
+        header.pack(fill="x", padx=theme.SP_6, pady=(theme.SP_5, theme.SP_4))
 
-        btn_new = ctk.CTkButton(header.actions_frame, text="Novo Orçamento", command=self.new_quote, **theme.btn_primary())
-        btn_new.pack(side="left", padx=5)
+        btn_new = ctk.CTkButton(header.actions_frame, text="Novo Orçamento", command=self.new_quote, height=38, **theme.btn_primary())
+        btn_new.pack(side="left", padx=(0, theme.SP_3))
 
-        btn_convert = ctk.CTkButton(header.actions_frame, text="Converter em OS", command=self.convert_to_os, **theme.btn_success())
-        btn_convert.pack(side="left", padx=5)
-        
+        btn_convert = ctk.CTkButton(header.actions_frame, text="Converter em OS", command=self.convert_to_os, height=38, **theme.btn_success())
+        btn_convert.pack(side="left")
+
         card = ui.Card(self)
-        card.pack(fill="both", expand=True, padx=20, pady=10)
-        
+        card.pack(fill="both", expand=True, padx=theme.SP_6, pady=(0, theme.SP_3))
+
         search_frame = ctk.CTkFrame(card, fg_color="transparent")
-        search_frame.pack(fill="x", padx=15, pady=15)
-        
+        search_frame.pack(fill="x", padx=theme.SP_5, pady=(theme.SP_4, theme.SP_3))
+
         self.search_entry = ui.SearchEntry(search_frame, on_search=lambda v: self.load_data(), placeholder_text="Buscar por placa, cliente ou status...")
         self.search_entry.pack(side="left", fill="x", expand=True)
-        
-        self.empty_state = ui.EmptyState(card, icon="calendar", title="Nenhum orçamento encontrado")
+
+        self.empty_state = ui.EmptyState(card, icon="quote", title="Nenhum orçamento encontrado")
 
         columns = ("ORÇ #", "PLACA", "VEÍCULO", "CLIENTE", "STATUS", "TOTAL", "DATA")
         self.table = TableComponent(card, columns)
@@ -44,12 +44,12 @@ class QuotesView(ctk.CTkFrame):
         self.table.column("STATUS", width=120)
         self.table.column("TOTAL", width=120)
         self.table.column("DATA", width=150)
-        self.table.pack(fill="both", expand=True, padx=15, pady=(0, 15))
+        self.table.pack(fill="both", expand=True, padx=theme.SP_5, pady=(0, theme.SP_5))
         self.table.bind("<Double-1>", lambda e: self.edit_selected())
 
         footer = ctk.CTkFrame(self, height=30, fg_color="transparent")
-        footer.pack(side="bottom", fill="x", padx=20, pady=(0, 10))
-        ctk.CTkLabel(footer, text="Atalhos: F2 Editar | F5 Atualizar | Del Excluir", font=theme.font_body(11), text_color=theme.TEXT_MUTED).pack(pady=5)
+        footer.pack(side="bottom", fill="x", padx=theme.SP_6, pady=(0, theme.SP_3))
+        ctk.CTkLabel(footer, text="Atalhos: F2 Editar | F5 Atualizar | Del Excluir", font=theme.font_body(11), text_color=theme.TEXT_MUTED).pack(pady=4)
 
     def load_data(self):
         search_term = self.search_entry.get().strip()

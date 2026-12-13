@@ -30,13 +30,34 @@ class InputBarScanner(ctk.CTkFrame):
         # Permite que o campo fique vazio (ao apagar)
         return all(char.isalnum() or char in ('*', '-', '.', ',') for char in new_value)
 
+    def _has_open_modal(self) -> bool:
+        try:
+            if self.grab_current() is not None:
+                return True
+            top = self.winfo_toplevel()
+            for w in top.winfo_children():
+                if w.winfo_class() == "Toplevel" and w.winfo_exists():
+                    return True
+        except Exception:
+            pass
+        return False
+
     def _focus_entry(self):
-        if self.keep_focus_active and self.winfo_exists():
+        if not self.keep_focus_active or not self.winfo_exists():
+            return
+        if self._has_open_modal():
+            return
+        try:
             self.entry.focus_set()
+        except Exception:
+            pass
 
     def _restore_focus(self, event=None):
-        if self.keep_focus_active and self.winfo_exists():
-            self.after(10, self._focus_entry)
+        if not self.keep_focus_active or not self.winfo_exists():
+            return
+        if self._has_open_modal():
+            return
+        self.after(50, self._focus_entry)
 
     def _handle_submit(self, event=None):
         value = self.entry.get().strip()

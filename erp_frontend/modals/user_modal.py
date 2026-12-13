@@ -22,42 +22,51 @@ class UserModal(ctk.CTkToplevel):
 
         self.bind("<Escape>", lambda e: self.close())
         self.protocol("WM_DELETE_WINDOW", self.close)
-        self.after(10, self._show_window)
+        self._show_window()
 
     def _show_window(self):
-        ui_effects.center_window(self, *theme.get_responsive_modal_size(self, "XL"))
-        ui_effects.fade_in(self)
+        ui_effects.show_modal(self, *theme.get_responsive_modal_size(self, "XL"))
 
     def close(self):
         ui_effects.fade_out_and_destroy(self)
 
     def setup_ui(self):
         frame = ctk.CTkFrame(self, **theme.card_frame_kwargs())
-        frame.pack(fill="both", expand=True, padx=20, pady=20)
+        frame.pack(fill="both", expand=True, padx=theme.SP_5, pady=theme.SP_5)
 
-        ctk.CTkLabel(frame, text="Nome de Usuário:", font=theme.font_bold(14), text_color=theme.TEXT).pack(anchor="w", padx=10, pady=(10, 0))
-        self.ent_username = ctk.CTkEntry(frame, height=40, font=theme.font_body(14), fg_color=theme.INPUT_BG, border_color=theme.SECONDARY)
-        self.ent_username.pack(fill="x", padx=10, pady=(0, 10))
+        ctk.CTkLabel(frame, text="Nome de Usuário:", font=theme.font_bold(13), text_color=theme.TEXT).pack(anchor="w", padx=theme.SP_4, pady=(theme.SP_4, 2))
+        self.ent_username = ctk.CTkEntry(frame, **theme.entry_kwargs())
+        self.ent_username.pack(fill="x", padx=theme.SP_4, pady=(0, theme.SP_3))
 
-        ctk.CTkLabel(frame, text="Perfil:", font=theme.font_bold(14), text_color=theme.TEXT).pack(anchor="w", padx=10)
-        self.cb_profile = ctk.CTkOptionMenu(frame, values=["gerente", "caixa", "mecanico"], height=40, font=theme.font_body(14), fg_color=theme.INPUT_BG, command=self.on_profile_change)
-        self.cb_profile.pack(fill="x", padx=10, pady=(0, 10))
+        ctk.CTkLabel(frame, text="Perfil:", font=theme.font_bold(13), text_color=theme.TEXT).pack(anchor="w", padx=theme.SP_4, pady=(0, 2))
+        self.cb_profile = ctk.CTkOptionMenu(
+            frame,
+            values=["gerente", "caixa", "mecanico"],
+            height=40,
+            corner_radius=theme.RADIUS,
+            font=theme.font_body(14),
+            fg_color=theme.INPUT_BG,
+            button_color=theme.SECONDARY,
+            button_hover_color=theme.PRIMARY,
+            command=self.on_profile_change,
+        )
+        self.cb_profile.pack(fill="x", padx=theme.SP_4, pady=(0, theme.SP_3))
 
-        ctk.CTkLabel(frame, text="Comissão Padrão (%) [Ex: 40 para 40%]:", font=theme.font_bold(14), text_color=theme.TEXT).pack(anchor="w", padx=10)
-        self.ent_commission = ctk.CTkEntry(frame, height=40, font=theme.font_body(14), fg_color=theme.INPUT_BG, border_color=theme.SECONDARY)
+        ctk.CTkLabel(frame, text="Comissão Padrão (%) [Ex: 40 para 40%]:", font=theme.font_bold(13), text_color=theme.TEXT).pack(anchor="w", padx=theme.SP_4, pady=(0, 2))
+        self.ent_commission = ctk.CTkEntry(frame, **theme.entry_kwargs())
         self.ent_commission.insert(0, "40")
-        self.ent_commission.pack(fill="x", padx=10, pady=(0, 10))
+        self.ent_commission.pack(fill="x", padx=theme.SP_4, pady=(0, theme.SP_3))
 
         self.pass_frame = ctk.CTkFrame(frame, fg_color="transparent")
-        self.pass_frame.pack(fill="x", pady=(0, 20))
-        
-        lbl_pass = "Nova Senha (deixe em branco para não alterar):" if self.user_id else "Senha Inicial:"
-        ctk.CTkLabel(self.pass_frame, text=lbl_pass, font=theme.font_bold(14), text_color=theme.TEXT).pack(anchor="w", padx=10)
-        self.ent_password = ctk.CTkEntry(self.pass_frame, show="*", height=40, font=theme.font_body(14), fg_color=theme.INPUT_BG, border_color=theme.SECONDARY)
-        self.ent_password.pack(fill="x", padx=10)
+        self.pass_frame.pack(fill="x", pady=(0, theme.SP_5))
 
-        self.btn_save = ctk.CTkButton(frame, text="✅ SALVAR USUÁRIO", height=45, command=self.save, **theme.btn_primary())
-        self.btn_save.pack(fill="x", padx=10, pady=(0, 10))
+        lbl_pass = "Nova Senha (deixe em branco para não alterar):" if self.user_id else "Senha Inicial:"
+        ctk.CTkLabel(self.pass_frame, text=lbl_pass, font=theme.font_bold(13), text_color=theme.TEXT).pack(anchor="w", padx=theme.SP_4, pady=(0, 2))
+        self.ent_password = ctk.CTkEntry(self.pass_frame, show="*", **theme.entry_kwargs())
+        self.ent_password.pack(fill="x", padx=theme.SP_4)
+
+        self.btn_save = ctk.CTkButton(frame, text="✅ SALVAR USUÁRIO", height=44, command=self.save, **theme.btn_primary())
+        self.btn_save.pack(fill="x", padx=theme.SP_4, pady=(0, theme.SP_4))
 
     def on_profile_change(self, value):
         if value == "mecanico":

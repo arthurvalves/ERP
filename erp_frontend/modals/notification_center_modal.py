@@ -23,12 +23,11 @@ class NotificationCenterModal(ctk.CTkToplevel):
         self._setup_ui()
         self._load_all()
         self.bind("<Escape>", lambda e: self._close())
-        self.after(10, self._show_window)
+        self._show_window()
 
     def _show_window(self):
         w, h = theme.get_responsive_modal_size(self, "XL")
-        ui_effects.center_window(self, w, h)
-        ui_effects.fade_in(self)
+        ui_effects.show_modal(self, w, h)
 
     def _close(self):
         ui_effects.fade_out_and_destroy(self)
@@ -42,12 +41,19 @@ class NotificationCenterModal(ctk.CTkToplevel):
         ctk.CTkButton(header, text="FECHAR", command=self._close,
                       **theme.btn_secondary()).pack(side="right")
 
-        self.tabview = ctk.CTkTabview(self, fg_color=theme.CARD,
-                                      segmented_button_fg_color=theme.CARD_ALT,
-                                      segmented_button_selected_color=theme.PRIMARY,
-                                      segmented_button_selected_hover_color=theme.PRIMARY_HOVER,
-                                      segmented_button_unselected_color=theme.SECONDARY)
-        self.tabview.pack(fill="both", expand=True, padx=20, pady=20)
+        self.tabview = ctk.CTkTabview(
+            self,
+            fg_color=theme.CARD,
+            corner_radius=theme.RADIUS_CARD,
+            border_width=1,
+            border_color=theme.BORDER_SUBTLE,
+            segmented_button_fg_color=theme.CARD_ALT,
+            segmented_button_selected_color=theme.PRIMARY,
+            segmented_button_selected_hover_color=theme.PRIMARY_HOVER,
+            segmented_button_unselected_color=theme.SECONDARY,
+            segmented_button_unselected_hover_color=theme.CARD_HOVER,
+        )
+        self.tabview.pack(fill="both", expand=True, padx=theme.SP_5, pady=theme.SP_5)
 
         # ── Aba 1: Parcelas ──
         tab_parcelas = self.tabview.add("💳  Parcelas a Vencer")
@@ -60,16 +66,16 @@ class NotificationCenterModal(ctk.CTkToplevel):
         self.tbl_parcelas.column("VENCIMENTO", width=120)
         self.tbl_parcelas.column("VALOR", width=120)
         self.tbl_parcelas.column("DIAS", width=120)
-        self.tbl_parcelas.tag_configure("atrasada", foreground=theme.DANGER)
-        self.tbl_parcelas.tag_configure("hoje", foreground=theme.WARNING)
-        self.tbl_parcelas.tag_configure("proxima", foreground=theme.SUCCESS)
+        self.tbl_parcelas.tag_configure("atrasada", foreground=theme.BADGE_DANGER_FG)
+        self.tbl_parcelas.tag_configure("hoje", foreground=theme.BADGE_WARNING_FG)
+        self.tbl_parcelas.tag_configure("proxima", foreground=theme.BADGE_SUCCESS_FG)
         self.tbl_parcelas.pack(fill="both", expand=True, padx=10, pady=(10, 5))
 
         btn_frame_p = ctk.CTkFrame(tab_parcelas, fg_color="transparent")
         btn_frame_p.pack(fill="x", padx=10, pady=(5, 10))
         ctk.CTkButton(btn_frame_p, text="📲  Enviar WhatsApp (Parcela selecionada)",
                       command=self._send_parcela_whatsapp,
-                      height=45, **theme.btn_success(font=theme.font_bold(16))
+                      height=42, **theme.btn_success(font=theme.font_bold(14))
                       ).pack(side="left", padx=5)
 
         # ── Aba 2: Manutenções ──
@@ -83,14 +89,14 @@ class NotificationCenterModal(ctk.CTkToplevel):
         self.tbl_manut.column("VEÍCULO", width=200, anchor="w")
         self.tbl_manut.column("TIPO", width=180)
         self.tbl_manut.column("STATUS", width=180)
-        self.tbl_manut.tag_configure("vencida", foreground=theme.DANGER)
+        self.tbl_manut.tag_configure("vencida", foreground=theme.BADGE_DANGER_FG)
         self.tbl_manut.pack(fill="both", expand=True, padx=10, pady=(10, 5))
 
         btn_frame_m = ctk.CTkFrame(tab_manut, fg_color="transparent")
         btn_frame_m.pack(fill="x", padx=10, pady=(5, 10))
         ctk.CTkButton(btn_frame_m, text="📲  Enviar WhatsApp (Revisão selecionada)",
                       command=self._send_manut_whatsapp,
-                      height=45, **theme.btn_success(font=theme.font_bold(16))
+                      height=42, **theme.btn_success(font=theme.font_bold(14))
                       ).pack(side="left", padx=5)
 
     # ── DATA ────────────────────────────────────────────

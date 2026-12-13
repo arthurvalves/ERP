@@ -24,12 +24,11 @@ class VehicleModal(ctk.CTkToplevel):
         self.protocol("WM_DELETE_WINDOW", self._cancel)
         self._setup_ui(initial_plate)
         self._load_vehicle()
-        self.after(10, self._show_window)
+        self._show_window()
 
     def _show_window(self):
         from erp_frontend.components import ui_effects
-        ui_effects.center_window(self, *theme.get_responsive_modal_size(self, "XL"))
-        ui_effects.fade_in(self)
+        ui_effects.show_modal(self, *theme.get_responsive_modal_size(self, "XL"))
 
 
     def _setup_ui(self, initial_plate):
@@ -52,7 +51,15 @@ class VehicleModal(ctk.CTkToplevel):
         self.plate_entry.bind("<KeyRelease>", self._format_plate)
 
         ctk.CTkLabel(grid_frame, text="🏭 Marca (FIPE)", font=theme.font_bold(12), text_color=theme.TEXT_MUTED).grid(row=1, column=0, sticky="w", pady=(0, 10))
-        self.brand_entry = ctk.CTkComboBox(grid_frame, height=35, values=["Carregando marcas..."], fg_color=theme.INPUT_BG, border_color=theme.SECONDARY)
+        self.brand_entry = ctk.CTkComboBox(
+            grid_frame,
+            height=38,
+            corner_radius=theme.RADIUS,
+            font=theme.font_body(14),
+            values=["Carregando marcas..."],
+            fg_color=theme.INPUT_BG,
+            border_color=theme.SECONDARY,
+        )
         self.brand_entry.grid(row=1, column=1, sticky="ew", pady=(0, 10), padx=(12, 0))
         
         # Inicia a busca na API
@@ -91,7 +98,7 @@ class VehicleModal(ctk.CTkToplevel):
 
     def _add_field(self, parent, label, row):
         ctk.CTkLabel(parent, text=label, font=theme.font_bold(12), text_color=theme.TEXT_MUTED).grid(row=row, column=0, sticky="w", pady=(0, 10))
-        entry = ctk.CTkEntry(parent, height=35, fg_color=theme.INPUT_BG, border_color=theme.SECONDARY)
+        entry = ctk.CTkEntry(parent, **theme.entry_kwargs(height=38))
         entry.grid(row=row, column=1, sticky="ew", pady=(0, 10), padx=(12, 0))
         parent.grid_columnconfigure(1, weight=1)
         return entry

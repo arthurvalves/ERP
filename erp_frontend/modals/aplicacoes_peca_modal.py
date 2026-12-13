@@ -32,45 +32,53 @@ class ModalAplicacoesPeca(ctk.CTkToplevel):
         ui_effects.fade_out_and_destroy(self)
 
     def _setup_ui(self):
+        from erp_frontend.components import ui
+
         # Header
-        header_frame = ctk.CTkFrame(self, fg_color=theme.CARD, height=80)
-        header_frame.pack(fill="x", padx=10, pady=(10, 5))
-        
-        ctk.CTkLabel(header_frame, text="🔍", font=(theme.FONT_FAMILY, 36)).pack(side="left", padx=(20, 10), pady=15)
-        
+        header_frame = ui.Card(self)
+        header_frame.pack(fill="x", padx=theme.SP_4, pady=(theme.SP_4, theme.SP_2))
+
+        ctk.CTkLabel(header_frame, text="🔍", font=(theme.FONT_FAMILY, 34)).pack(side="left", padx=(theme.SP_4, theme.SP_3), pady=theme.SP_3)
+
         info_frame = ctk.CTkFrame(header_frame, fg_color="transparent")
-        info_frame.pack(side="left", fill="x", expand=True, pady=15)
-        
-        ctk.CTkLabel(info_frame, text="Veículos Compatíveis com:", font=theme.font_body(14), text_color=theme.TEXT_MUTED, anchor="w").pack(fill="x")
+        info_frame.pack(side="left", fill="x", expand=True, pady=theme.SP_3)
+
+        ctk.CTkLabel(info_frame, text="Veículos Compatíveis com:", font=theme.font_body(13), text_color=theme.TEXT_MUTED, anchor="w").pack(fill="x")
         ctk.CTkLabel(info_frame, text=self.codigo_principal, font=theme.font_title(20), text_color=theme.PRIMARY, anchor="w").pack(fill="x")
-        
+
         # Buscar do banco de dados
         aplicacoes = buscar_aplicacoes_da_peca(self.referencia_texto)
-        
+
         # Lista
-        scroll_frame = ctk.CTkScrollableFrame(self, fg_color=theme.CARD, corner_radius=8)
-        scroll_frame.pack(fill="both", expand=True, padx=10, pady=(5, 10))
-        
+        scroll_frame = ctk.CTkScrollableFrame(
+            self,
+            fg_color=theme.CARD,
+            corner_radius=theme.RADIUS_CARD,
+            border_width=1,
+            border_color=theme.BORDER_SUBTLE,
+        )
+        scroll_frame.pack(fill="both", expand=True, padx=theme.SP_4, pady=(theme.SP_2, theme.SP_3))
+
         if not aplicacoes:
-            ctk.CTkLabel(scroll_frame, text="Nenhuma aplicação encontrada no banco de dados.", 
+            ctk.CTkLabel(scroll_frame, text="Nenhuma aplicação encontrada no banco de dados.",
                          font=theme.font_body(14), text_color=theme.TEXT_MUTED).pack(pady=40)
         else:
-            ctk.CTkLabel(scroll_frame, text=f"Total: {len(aplicacoes)} veículos", 
+            ctk.CTkLabel(scroll_frame, text=f"Total: {len(aplicacoes)} veículos",
                          font=theme.font_bold(12), text_color=theme.TEXT_MUTED, anchor="w").pack(fill="x", padx=10, pady=(10, 5))
-                         
+
             for app in aplicacoes:
                 item_frame = ctk.CTkFrame(scroll_frame, fg_color="transparent")
                 item_frame.pack(fill="x", padx=10, pady=2)
-                
+
                 ctk.CTkLabel(item_frame, text="🚗", font=theme.font_body(16)).pack(side="left", padx=(0, 10))
                 ctk.CTkLabel(item_frame, text=app, font=theme.font_body(14), anchor="w").pack(side="left", fill="x", expand=True)
-                
-                ctk.CTkFrame(scroll_frame, fg_color=theme.SECONDARY, height=1).pack(fill="x", padx=10, pady=2)
-        
+
+                ctk.CTkFrame(scroll_frame, fg_color=theme.BORDER_SUBTLE, height=1).pack(fill="x", padx=10, pady=2)
+
         # Botão Fechar
         footer_frame = ctk.CTkFrame(self, fg_color="transparent")
-        footer_frame.pack(fill="x", padx=10, pady=(0, 10))
-        
-        btn_close = ctk.CTkButton(footer_frame, text="FECHAR", width=120, height=35, 
+        footer_frame.pack(fill="x", padx=theme.SP_4, pady=(0, theme.SP_4))
+
+        btn_close = ctk.CTkButton(footer_frame, text="FECHAR", width=120, height=38,
                                   command=self.close, **theme.btn_secondary())
         btn_close.pack(side="right")
