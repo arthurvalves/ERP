@@ -1,20 +1,23 @@
+import logging
 from ..utils.db import fetchall
 from datetime import datetime
-import pytz # Recommended to install: pip install pytz
 try:
     import pytz # Recommended to install: pip install pytz
 except ImportError:
     pytz = None
 
+logger = logging.getLogger(__name__)
+
 def _get_utc_date_range(start_date: datetime, end_date: datetime) -> tuple:
     """Converte datas locais para um intervalo de strings em UTC para queries SQL."""
     if pytz:
         try:
-            local_tz = pytz.timezone("America/Sao_Paulo") # Ou seu fuso horǭrio local
+            local_tz = pytz.timezone("America/Sao_Paulo") # Ou seu fuso horário local
             start_utc = local_tz.localize(start_date.replace(hour=0, minute=0, second=0)).astimezone(pytz.utc)
             end_utc = local_tz.localize(end_date.replace(hour=23, minute=59, second=59)).astimezone(pytz.utc)
             return (start_utc.strftime('%Y-%m-%d %H:%M:%S'), end_utc.strftime('%Y-%m-%d %H:%M:%S'))
-        except pytz.UnknownTimeZoneError: pass
+        except pytz.UnknownTimeZoneError:
+            logger.warning("Fuso horário 'America/Sao_Paulo' desconhecido; usando horário local sem conversão UTC.")
     return (start_date.strftime('%Y-%m-%d 00:00:00'), end_date.strftime('%Y-%m-%d 23:59:59'))
 
 def get_technician_productivity(start_date: datetime, end_date: datetime):
@@ -26,15 +29,20 @@ def get_technician_productivity(start_date: datetime, end_date: datetime):
         SELECT
             u.username as technician_name,
             COUNT(soi.id) as total_items,
-            SUM(soi.quantidade * soi.preco_unitario) as total_value, SUM(soi.quantidade * soi.preco_unitario * COALESCE(u.commission_rate, 0.4)) as commission_value
+            SUM(soi.quantidade * soi.preco_unitario) as total_value,
+            SUM(soi.quantidade * soi.preco_unitario * COALESCE(u.commission_rate, 0.4)) as commission_value
         FROM
             service_order_items soi
         JOIN
             users u ON soi.technician_id = u.id
         JOIN
             service_orders so ON soi.service_order_id = so.id
+        JOIN
+            products p ON soi.product_id = p.id
         WHERE
-            soi.technician_id IS NOT NULL AND so.data_abertura BETWEEN ? AND ?
+            soi.technician_id IS NOT NULL
+            AND p.is_servico = 1
+            AND so.data_abertura BETWEEN ? AND ?
         GROUP BY
             u.id, u.username
         ORDER BY
@@ -63,40 +71,24 @@ def get_sales_by_period(start_date: datetime, end_date: datetime):
 def get_abc_curve(start_date: datetime, end_date: datetime):
     """
     Retorna a Curva ABC de produtos (baseada no valor total gerado).
-    Combina Vendas Diretas (sales_items) + Ordens de Servio (service_order_items).
+    Usa apenas sales_items (OS faturadas já geram registros em sales_items via faturar).
     """
     sql = """
-        WITH AllSales AS (
-            SELECT 
-                si.product_id,
-                si.quantidade,
-                si.preco_unitario
-            FROM sales_items si
-            JOIN sales s ON si.sale_id = s.id
-            WHERE s.data BETWEEN ? AND ?
-
-            UNION ALL
-
-            SELECT
-                soi.product_id,
-                soi.quantidade,
-                soi.preco_unitario
-            FROM service_order_items soi
-            JOIN service_orders so ON soi.service_order_id = so.id
-            WHERE so.status = 'Faturada' AND so.data_fechamento BETWEEN ? AND ?
-        )
         SELECT 
             p.nome as product_name,
             p.sku,
-            SUM(a.quantidade) as total_qty,
-            SUM(a.quantidade * a.preco_unitario) as total_value
-        FROM AllSales a
-        JOIN products p ON a.product_id = p.id
+            SUM(si.quantidade) as total_qty,
+            SUM(si.quantidade * si.preco_unitario) as total_value,
+            SUM(si.quantidade * (si.preco_unitario - COALESCE(p.custo, 0))) as total_profit
+        FROM sales_items si
+        JOIN sales s ON si.sale_id = s.id
+        JOIN products p ON si.product_id = p.id
+        WHERE s.data BETWEEN ? AND ?
         GROUP BY p.id, p.nome, p.sku
         ORDER BY total_value DESC;
     """
     params = _get_utc_date_range(start_date, end_date)
-    return fetchall(sql, params + params)
+    return fetchall(sql, params)
 
 def get_cash_flow_projection():
     """

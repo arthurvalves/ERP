@@ -1,4 +1,7 @@
+import logging
 from typing import Callable, Dict, List
+
+logger = logging.getLogger(__name__)
 
 _handlers: Dict[str, List[Callable]] = {}
 
@@ -11,5 +14,8 @@ def emit(event_name: str, payload: dict):
         try:
             h(payload)
         except Exception:
-            # handlers must be resilient; swallow exceptions to avoid breaking flow
-            pass
+            logger.exception(
+                "Erro no handler '%s' ao processar evento '%s'",
+                getattr(h, '__name__', repr(h)),
+                event_name,
+            )

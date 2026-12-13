@@ -49,7 +49,7 @@ def process_receivables(conn):
         SELECT ar.id, ar.amount, ar.installment_number, ar.total_installments, ar.due_date, c.nome_razao_social, c.telefone
         FROM accounts_receivable ar
         JOIN customers c ON ar.customer_id = c.id
-        WHERE ar.status = 'pending' AND ar.due_date = ?
+        WHERE ar.status = 'pending' AND ar.due_date <= ? AND COALESCE(ar.reminded, 0) = 0
     ''', (target_date,))
     
     for row in cur.fetchall():
@@ -66,6 +66,8 @@ def process_receivables(conn):
             msg = f"Olá, {customer_name}! Passando para lembrar sobre sua parcela ({installment_str}) no valor de R$ {amount:.2f}, com vencimento em {due_date_formatted}.\n\nAgradecemos a sua preferência!"
             success = send_whatsapp_message(telefone, msg)
             if success:
+                cur.execute("UPDATE accounts_receivable SET reminded = 1 WHERE id = ?", (ar_id,))
+                conn.commit()
                 print(f"Lembrete de parcela enviado para {customer_name} ({telefone}).")
                 delay = random.uniform(15, 45)
                 print(f"Pausa de {delay:.1f}s para evitar ban...")

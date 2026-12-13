@@ -1,5 +1,5 @@
 """
-Seed completo do Catálogo Técnico.
+Seed completo e idempotente do Catálogo Técnico.
 Cria as tabelas, categorias e popula Chevrolet Onix 1.0 Turbo e Hyundai HB20 1.0 Kappa.
 """
 import sqlite3
@@ -7,8 +7,70 @@ import os
 
 DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'erp.db')
 
-def run():
-    conn = sqlite3.connect(DB_PATH)
+
+def _get_or_create_modelo(cur: sqlite3.Cursor, marca_id: int, nome: str) -> int:
+    cur.execute(
+        "SELECT id FROM veiculos_modelos WHERE marca_id = ? AND nome = ?",
+        (marca_id, nome),
+    )
+    row = cur.fetchone()
+    if row:
+        return row[0]
+    cur.execute(
+        "INSERT INTO veiculos_modelos (marca_id, nome) VALUES (?, ?)",
+        (marca_id, nome),
+    )
+    return cur.lastrowid
+
+
+def _get_or_create_versao(
+    cur: sqlite3.Cursor,
+    modelo_id: int,
+    ano_inicio: int,
+    ano_fim,
+    motorizacao: str,
+) -> int:
+    if ano_fim is None:
+        cur.execute(
+            """SELECT id FROM veiculos_versoes
+               WHERE modelo_id = ? AND ano_inicio = ? AND ano_fim IS NULL AND motorizacao = ?""",
+            (modelo_id, ano_inicio, motorizacao),
+        )
+    else:
+        cur.execute(
+            """SELECT id FROM veiculos_versoes
+               WHERE modelo_id = ? AND ano_inicio = ? AND ano_fim = ? AND motorizacao = ?""",
+            (modelo_id, ano_inicio, ano_fim, motorizacao),
+        )
+    row = cur.fetchone()
+    if row:
+        return row[0]
+    cur.execute(
+        "INSERT INTO veiculos_versoes (modelo_id, ano_inicio, ano_fim, motorizacao) VALUES (?, ?, ?, ?)",
+        (modelo_id, ano_inicio, ano_fim, motorizacao),
+    )
+    return cur.lastrowid
+
+
+def _insert_spec_if_missing(cur: sqlite3.Cursor, spec: tuple) -> None:
+    versao_id, cat_espec_id = spec[0], spec[1]
+    cur.execute(
+        """SELECT id FROM especificacoes_tecnicas
+           WHERE veiculo_versao_id = ? AND categoria_especificacao_id = ?""",
+        (versao_id, cat_espec_id),
+    )
+    if cur.fetchone():
+        return
+    cur.execute(
+        """INSERT INTO especificacoes_tecnicas
+           (veiculo_versao_id, categoria_especificacao_id, descricao_tecnica, capacidade, referencia_mercado, torque_aperto)
+           VALUES (?, ?, ?, ?, ?, ?)""",
+        spec,
+    )
+
+
+def run(db_path: str = None):
+    conn = sqlite3.connect(db_path or DB_PATH)
     cur = conn.cursor()
 
     # ── CRIAR TABELAS ───────────────────────────────────
@@ -64,9 +126,11 @@ def run():
         ("Correia Dentada", "⚙️"),
     ]
     for nome, icone in categorias:
-        cur.execute("INSERT OR IGNORE INTO categorias_especificacoes (nome, icone) VALUES (?, ?)", (nome, icone))
+        cur.execute(
+            "INSERT OR IGNORE INTO categorias_especificacoes (nome, icone) VALUES (?, ?)",
+            (nome, icone),
+        )
 
-    # Helper para pegar id de categoria pelo nome
     def cat_id(nome):
         cur.execute("SELECT id FROM categorias_especificacoes WHERE nome = ?", (nome,))
         return cur.fetchone()[0]
@@ -78,12 +142,8 @@ def run():
     cur.execute("SELECT id FROM veiculos_marcas WHERE nome = 'Chevrolet'")
     marca_chevrolet = cur.fetchone()[0]
 
-    cur.execute("INSERT INTO veiculos_modelos (marca_id, nome) VALUES (?, ?)", (marca_chevrolet, "Onix"))
-    modelo_onix = cur.lastrowid
-
-    cur.execute("INSERT INTO veiculos_versoes (modelo_id, ano_inicio, ano_fim, motorizacao) VALUES (?, ?, ?, ?)",
-                (modelo_onix, 2020, None, "1.0 12V Turbo Flex"))
-    versao_onix = cur.lastrowid
+    modelo_onix = _get_or_create_modelo(cur, marca_chevrolet, "Onix")
+    versao_onix = _get_or_create_versao(cur, modelo_onix, 2020, None, "1.0 12V Turbo Flex")
 
     especificacoes_onix = [
         (versao_onix, cat_id("Óleo do Motor"), "SAE 5W30 API SN PLUS / Dexos1 Gen2", "4.0L com filtro / 3.6L sem filtro", "GM Dexos1 Gen2", "30 Nm (bujão)"),
@@ -95,9 +155,7 @@ def run():
         (versao_onix, cat_id("Correia Dentada"), "Motor possui corrente de distribuição (livre de manutenção)", None, "N/A — Corrente", None),
     ]
     for spec in especificacoes_onix:
-        cur.execute("""INSERT INTO especificacoes_tecnicas
-            (veiculo_versao_id, categoria_especificacao_id, descricao_tecnica, capacidade, referencia_mercado, torque_aperto)
-            VALUES (?, ?, ?, ?, ?, ?)""", spec)
+        _insert_spec_if_missing(cur, spec)
 
     # ══════════════════════════════════════════════════════
     # VEÍCULO 2: Hyundai HB20 1.0 Kappa
@@ -106,12 +164,8 @@ def run():
     cur.execute("SELECT id FROM veiculos_marcas WHERE nome = 'Hyundai'")
     marca_hyundai = cur.fetchone()[0]
 
-    cur.execute("INSERT INTO veiculos_modelos (marca_id, nome) VALUES (?, ?)", (marca_hyundai, "HB20"))
-    modelo_hb20 = cur.lastrowid
-
-    cur.execute("INSERT INTO veiculos_versoes (modelo_id, ano_inicio, ano_fim, motorizacao) VALUES (?, ?, ?, ?)",
-                (modelo_hb20, 2012, 2019, "1.0 12V Kappa Flex"))
-    versao_hb20 = cur.lastrowid
+    modelo_hb20 = _get_or_create_modelo(cur, marca_hyundai, "HB20")
+    versao_hb20 = _get_or_create_versao(cur, modelo_hb20, 2012, 2019, "1.0 12V Kappa Flex")
 
     especificacoes_hb20 = [
         (versao_hb20, cat_id("Óleo do Motor"), "SAE 5W30 API SN", "2.9L com filtro", "Shell Helix HX8 / Mobil Super 3000", "35 Nm (bujão)"),
@@ -120,15 +174,14 @@ def run():
         (versao_hb20, cat_id("Sistema de Arrefecimento"), "Fluido Orgânico Verde/Azul", "5.3L", "Hyundai/Kia Long Life Coolant", None),
     ]
     for spec in especificacoes_hb20:
-        cur.execute("""INSERT INTO especificacoes_tecnicas
-            (veiculo_versao_id, categoria_especificacao_id, descricao_tecnica, capacidade, referencia_mercado, torque_aperto)
-            VALUES (?, ?, ?, ?, ?, ?)""", spec)
+        _insert_spec_if_missing(cur, spec)
 
     conn.commit()
     conn.close()
     print("[OK] Catalogo Tecnico criado e populado com sucesso!")
     print("   -> Chevrolet Onix 1.0 Turbo (2020+): 7 especificacoes")
     print("   -> Hyundai HB20 1.0 Kappa (2012-2019): 4 especificacoes")
+
 
 if __name__ == "__main__":
     run()

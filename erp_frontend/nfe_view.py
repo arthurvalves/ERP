@@ -1,3 +1,4 @@
+import re
 import customtkinter as ctk
 from tkinter import filedialog, messagebox
 import difflib
@@ -5,11 +6,12 @@ import xml.etree.ElementTree as ET
 
 from erp_frontend.components.table import TableComponent 
 from erp_backend.utils.db import get_connection
+from erp_backend.config import STORE_CNPJ
 
-from erp_backend.services import categorization_service, category_service
+from erp_backend.services import categorization_service, category_service, pricing_service
 from erp_backend.services.matching_service import find_product_match
 from erp_backend.core.nfe_processor import process_nfe_xml
-from erp_backend.core.nfe.nfe_xml_parser import parse_nfe_xml
+from erp_backend.core.nfe.nfe_xml_parser import parse_nfe_xml, map_supplier_cfop_to_sale_cfop
 from erp_frontend.products_view import ProductModal
 from erp_frontend import theme
 
@@ -135,6 +137,13 @@ class NFeView(ctk.CTkFrame):
             supplier_id = sup_row[0] if sup_row else None
 
             categoria_id = categorization_service.guess_category_id(item_data.get('NCM'), item_data.get('xProd'), conn=conn)
+            custo_efetivo = float(item_data.get('custo_real', item_data.get('vUnCom', 0.0)) or 0.0)
+            preco_sugerido = pricing_service.suggest_sale_price(
+                custo=custo_efetivo,
+                categoria_id=categoria_id,
+                conn=conn,
+            )
+            cfop_venda = item_data.get('cfop_venda_padrao') or map_supplier_cfop_to_sale_cfop(item_data.get('CFOP', ''))
             conn.close()
 
             initial_data = {
@@ -143,8 +152,9 @@ class NFeView(ctk.CTkFrame):
                 'referencia': item_data.get('cProd'),
                 'codigo_barras': item_data.get('cEAN'),
                 'ncm': item_data.get('NCM'),
-                'custo': float(item_data.get('vUnCom', 0.0)),
-                'cfop_padrao': item_data.get('CFOP'),
+                'custo': custo_efetivo,
+                'preco_venda': preco_sugerido,
+                'cfop_padrao': cfop_venda,
                 'categoria_id': categoria_id,
                 'fornecedor_id': supplier_id,
             }
@@ -201,7 +211,27 @@ class NFeView(ctk.CTkFrame):
 
                 self.current_parsed_data = parse_nfe_xml(self.current_xml_content)
                 header = self.current_parsed_data['header']
-                
+
+                # Aviso se o XML não possui protocolo de autorização SEFAZ (protNFe)
+                if header.get('sem_protocolo'):
+                    ui_effects.show_toast(
+                        self,
+                        "Aviso: XML sem protocolo de autorização SEFAZ (protNFe).",
+                        "warning",
+                        duration=6000,
+                    )
+
+                # Validação do CNPJ destinatário contra STORE_CNPJ
+                dest_cnpj = re.sub(r"\D", "", str(header.get('dest_cnpj') or ""))
+                store_cnpj = re.sub(r"\D", "", str(STORE_CNPJ or ""))
+                if dest_cnpj and store_cnpj and dest_cnpj != store_cnpj:
+                    messagebox.showwarning(
+                        "CNPJ Destinatário Divergente",
+                        f"Atenção: o CNPJ destinatário desta NF-e ({dest_cnpj}) "
+                        f"não corresponde ao CNPJ da loja ({store_cnpj}).\n\n"
+                        f"Verifique se esta nota fiscal pertence realmente à sua empresa antes de importar.",
+                    )
+
                 # PREVINE IMPORTAÇÃO DUPLICADA LOGO NA ABERTURA
                 chave = header.get('chave_acesso')
                 if chave:
@@ -260,7 +290,7 @@ class NFeView(ctk.CTkFrame):
         if self.step < 1 or not self.current_parsed_data: return
         conn = get_connection()
         cur = conn.cursor()
-        cur.execute("SELECT id, nome, nome_normalizado, codigo_barras, ncm, referencia, fornecedor_id, custo, estoque_atual, preco_venda FROM products")
+        cur.execute("SELECT id, sku, nome, nome_normalizado, codigo_barras, ncm, referencia, fornecedor_id, categoria_id, custo, estoque_atual, preco_venda FROM products")
         all_products = [dict(row) for row in cur.fetchall()]
         all_categories = {c['id']: c['nome'] for c in category_service.get_all_categories(conn=conn)}
         cnpj = self.current_parsed_data['supplier']['cnpj']
@@ -274,12 +304,13 @@ class NFeView(ctk.CTkFrame):
             match_result = find_product_match(item, all_products, supplier_id)
             matched = match_result['product']
             conf = match_result['confidence']
+            needs_review = match_result.get('needs_review', False)
 
             v_un = float(item.get('custo_real', item.get('vUnCom', 0.0)))
-            q_com = float(item['qCom'])
+            q_eff = float(item.get('qtd_efetiva', item['qCom']))
 
             self.simulated_stats['items'] += 1
-            self.simulated_stats['stock'] += q_com
+            self.simulated_stats['stock'] += q_eff
             
             # --- LÓGICA DE STATUS E TAGS PARA A TABELA ---
             if not matched:
@@ -287,7 +318,7 @@ class NFeView(ctk.CTkFrame):
                 categoria_id = categorization_service.guess_category_id(item['NCM'], item['xProd'], conn=conn)
                 categoria_nome = all_categories.get(categoria_id, "A CLASSIFICAR")
                 self.simulated_stats['new'] += 1
-            elif conf < 100:
+            elif needs_review or conf < 100:
                 status, tag = "REVISAR", "revisao"
                 categoria_nome = all_categories.get(matched.get('categoria_id'), "A CLASSIFICAR")
                 self.simulated_stats['div'] += 1
@@ -302,9 +333,9 @@ class NFeView(ctk.CTkFrame):
                 item['xProd'],
                 categoria_nome,
                 item['cProd'],
-                f"{q_com:.2f}",
+                f"{q_eff:.2f}",
                 f"R$ {v_un:.2f}",
-                f"R$ {v_un * q_com:.2f}",
+                f"R$ {v_un * q_eff:.2f}",
                 status,
                 f"{conf}%",
             ), tags=tags)

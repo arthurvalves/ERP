@@ -41,13 +41,13 @@ def get_vehicle_history_by_plate(plate: str):
 
 def get_active_warranties_for_vehicle(vehicle_id: int):
     query = """
-        SELECT p.nome, so.data_abertura as data_fechamento, p.dias_garantia, 
-               date(so.data_abertura, '+' || p.dias_garantia || ' days') as validade
+        SELECT p.nome, COALESCE(so.data_fechamento, so.data_abertura) as data_fechamento, p.dias_garantia, 
+               date(COALESCE(so.data_fechamento, so.data_abertura), '+' || p.dias_garantia || ' days') as validade
         FROM service_order_items soi
         JOIN service_orders so ON soi.service_order_id = so.id
         JOIN products p ON soi.product_id = p.id
         WHERE so.vehicle_id = ? AND so.status = 'Faturada'
           AND p.dias_garantia > 0
-          AND date(so.data_abertura, '+' || p.dias_garantia || ' days') >= date('now', 'localtime')
+          AND date(COALESCE(so.data_fechamento, so.data_abertura), '+' || p.dias_garantia || ' days') >= date('now', 'localtime')
     """
     return fetchall(query, (vehicle_id,))

@@ -1,6 +1,6 @@
 from ..utils.db import transaction, fetchone, execute, execute_with_conn
 from ..utils.audit import log
-from erp_frontend.session import get_current_user_id, get_current_user
+from ..context import get_current_user_id, get_current_user
 
 def get_open_session():
     """Verifica se existe uma sessão de caixa aberta e a retorna."""

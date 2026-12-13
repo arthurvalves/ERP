@@ -165,13 +165,16 @@ class ReportsView(ctk.CTkFrame):
         total_geral = 0.0
         total_comissao = 0.0
         for row in report_data:
-            total_geral += row['total_value']
-            total_comissao += row.get('commission_value', 0.0)
+            row_dict = dict(row)
+            commission_val = row_dict.get('commission_value') or 0.0
+            total_val = row_dict.get('total_value') or 0.0
+            total_geral += total_val
+            total_comissao += commission_val
             self.productivity_table.insert("", "end", values=(
-                row['technician_name'].upper(),
-                row['total_items'],
-                f"R$ {row['total_value']:.2f}",
-                f"R$ {row.get('commission_value', 0.0):.2f}"
+                row_dict['technician_name'].upper(),
+                row_dict['total_items'],
+                f"R$ {total_val:.2f}",
+                f"R$ {commission_val:.2f}"
             ))
 
         self.productivity_table.insert("", "end", values=("---", "---", "---", "---"))

@@ -229,48 +229,15 @@ class OSModal(ctk.CTkToplevel):
         btn_faturar = ctk.CTkButton(f_right_scroll, text="Faturar O.S.", height=40, command=self.faturar, **theme.btn_success())
         btn_faturar.pack(fill="x", padx=10, pady=(0, 10))
 
-        
-        ctk.CTkLabel(f_right_scroll, text="Status:", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(anchor="w", padx=10)
-        self.cb_status = ctk.CTkOptionMenu(f_right_scroll, values=["Aberta", "Em Andamento", "Aguardando Peça", "Concluída", "Faturada", "Cancelada"],
-                                            height=35, fg_color=theme.INPUT_BG, button_color=theme.SECONDARY, button_hover_color=theme.PRIMARY)
-        self.cb_status.pack(fill="x", padx=10, pady=(0, 20))
-        
-        # Totais
-        f_totais = ctk.CTkFrame(f_right_scroll, fg_color=theme.CARD_ALT, corner_radius=theme.RADIUS)
-        f_totais.pack(fill="x", padx=10, pady=(0, 20), ipady=10)
-        
-        self.lbl_tot_pecas = ctk.CTkLabel(f_totais, text="Peças: R$ 0,00", font=theme.font_body(13), text_color=theme.TEXT_MUTED)
-        self.lbl_tot_pecas.pack(anchor="e", padx=15, pady=(5, 0))
-        
-        self.lbl_tot_serv = ctk.CTkLabel(f_totais, text="Mão de Obra: R$ 0,00", font=theme.font_body(13), text_color=theme.TEXT_MUTED)
-        self.lbl_tot_serv.pack(anchor="e", padx=15)
-        
-        self.lbl_tot_geral = ctk.CTkLabel(f_totais, text="TOTAL: R$ 0,00", font=theme.font_title(20), text_color=theme.PRIMARY)
-        self.lbl_tot_geral.pack(anchor="e", padx=15, pady=(10, 5))
-        
-        # Forma Pagamento
-        ctk.CTkLabel(f_right_scroll, text="Forma de Pagto:", font=theme.font_body(12), text_color=theme.TEXT_MUTED).pack(anchor="w", padx=10)
-        self.cb_pay_method = ctk.CTkOptionMenu(f_right_scroll, values=["DINHEIRO", "PIX", "CREDITO", "DEBITO", "A PRAZO"],
-                                            height=35, fg_color=theme.INPUT_BG, button_color=theme.SECONDARY, button_hover_color=theme.PRIMARY)
-        self.cb_pay_method.pack(fill="x", padx=10, pady=(0, 20))
-        
-        # Botões de Ação
-        btn_save = ctk.CTkButton(f_right_scroll, text="Salvar O.S.", height=40, command=self.save, **theme.btn_primary())
-        btn_save.pack(fill="x", padx=10, pady=(0, 10))
-        
-        btn_actions = ctk.CTkButton(f_right_scroll, text="Ações Avançadas", height=40, command=self.open_post_action, **theme.btn_secondary())
-        btn_actions.pack(fill="x", padx=10, pady=(0, 10))
-        
-        btn_faturar = ctk.CTkButton(f_right_scroll, text="Faturar O.S.", height=40, command=self.faturar, **theme.btn_success())
-        btn_faturar.pack(fill="x", padx=10, pady=(0, 10))
-
+    def load_data(self):
         if not self.os_id:
             self.refresh_items()
             return
         conn = get_connection()
         cur = conn.cursor()
         cur.execute("SELECT * FROM service_orders WHERE id = ?", (self.os_id,))
-        os_data = dict(cur.fetchone())
+        _row = cur.fetchone()
+        os_data = dict(_row) if _row else None
         if os_data:
             self.cb_status.set(os_data['status'])
             self.txt_desc.insert("1.0", os_data['descricao_problema'] or "")
@@ -384,12 +351,6 @@ class OSModal(ctk.CTkToplevel):
     def get_customer_id(self):
         dialog = CustomerSearchModal(self)
         return dialog.get_input()
-
-    def toggle_installments_entry(self, selected_payment: str):
-        if selected_payment == "CREDIARIO":
-            self.f_installments.pack(side="left", padx=5)
-        else:
-            self.f_installments.pack_forget()
 
     def set_custom_commission(self):
         dialog = ctk.CTkInputDialog(text="Digite a % de comissão para este serviço (Ex: 50 para 50%):", title="Comissão do Técnico")
@@ -551,10 +512,11 @@ class OSModal(ctk.CTkToplevel):
         conn = get_connection()
         cur = conn.cursor()
         try:
-            if self.os_id:
-                if current_km.isdigit():
-                    cur.execute("UPDATE vehicles SET current_km = ? WHERE id = ?", (int(current_km), self.vehicle_id))
+            km_val = int(current_km) if current_km.isdigit() else None
+            if km_val is not None:
+                cur.execute("UPDATE vehicles SET current_km = ? WHERE id = ?", (km_val, self.vehicle_id))
 
+            if self.os_id:
                 cur.execute("UPDATE service_orders SET customer_id=?, vehicle_id=?, descricao_problema=?, codigo_falha_obd2=?, status=?, total_pecas=?, total_servicos=?, total_geral=?, scheduled_start_time=? WHERE id=?",
                             (self.customer_id, self.vehicle_id, desc, obd2, status, t_pecas, t_servicos, t_geral, schedule_datetime_str, self.os_id))
                 cur.execute("DELETE FROM service_order_items WHERE service_order_id=?", (self.os_id,))
@@ -562,6 +524,12 @@ class OSModal(ctk.CTkToplevel):
                 cur.execute("INSERT INTO service_orders (customer_id, vehicle_id, descricao_problema, codigo_falha_obd2, status, total_pecas, total_servicos, total_geral, scheduled_start_time) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                             (self.customer_id, self.vehicle_id, desc, obd2, status, t_pecas, t_servicos, t_geral, schedule_datetime_str))
                 self.os_id = cur.lastrowid
+
+            if km_val is not None:
+                cur.execute("PRAGMA table_info(service_orders)")
+                so_cols = {r[1] for r in cur.fetchall()}
+                if 'km_entrada' in so_cols:
+                    cur.execute("UPDATE service_orders SET km_entrada = ? WHERE id = ?", (km_val, self.os_id))
 
             for item in self.items:
                 cur.execute("INSERT INTO service_order_items (service_order_id, product_id, tipo, quantidade, preco_unitario, desconto_item, technician_id) VALUES (?, ?, ?, ?, ?, ?, ?)",
@@ -598,6 +566,15 @@ class OSModal(ctk.CTkToplevel):
         OSPostActionModal(self.winfo_toplevel(), os_data, self.items)
 
     def faturar(self):
+        if getattr(self, '_faturando', False):
+            return
+        self._faturando = True
+        try:
+            self._faturar()
+        finally:
+            self._faturando = False
+
+    def _faturar(self):
         if self.cb_status.get() == "Faturada":
             ui_effects.show_toast(self, "Esta OS já foi faturada.", "warning")
             return
@@ -616,19 +593,23 @@ class OSModal(ctk.CTkToplevel):
         from erp_backend.utils.db import transaction
         from erp_backend.services.sales_service import create_sale, add_sale_item
         
+        payment_method = self.cb_pay_method.get()
+        installments = 1
+        if payment_method == 'A PRAZO':
+            payment_method = 'CREDIARIO'
+            dialog = ctk.CTkInputDialog(text="Número de parcelas:", title="Crediário")
+            val = dialog.get_input()
+            if val is None:
+                return
+            try:
+                installments = int(val.strip())
+                if installments <= 0: raise ValueError()
+            except ValueError:
+                ui_effects.show_toast(self, "Número de parcelas inválido.", "error")
+                return
+
         try:
             with transaction() as conn:
-                payment_method = self.cb_pagamento.get()
-                installments = 1
-
-                if payment_method == 'CREDIARIO':
-                    try:
-                        installments = int(self.ent_installments.get())
-                        if installments <= 0: raise ValueError()
-                    except ValueError:
-                        ui_effects.show_toast(self, "Número de parcelas inválido.", "error")
-                        return
-
                 sale_id = create_sale(self.customer_id, t_geral, 0.0, payment_method, installments, conn=conn)
                 
                 # Insere os itens da OS na Venda (o que vai acionar a nossa verificação de stock)
@@ -650,7 +631,7 @@ class OSModal(ctk.CTkToplevel):
                             cur.execute("SELECT commission_rate, username FROM users WHERE id = ?", (tech_id,))
                             user_data = cur.fetchone()
                             if user_data:
-                                commission_rate = item.get('commission_rate') if item.get('commission_rate') is not None else (user_data['commission_rate'] or 0.4)
+                                commission_rate = item.get('commission_rate') if item.get('commission_rate') is not None else (user_data['commission_rate'] if user_data['commission_rate'] is not None else 0.4)
                                 commission_amount = subtotal * commission_rate
                                 # Lança no contas a pagar
                                 cur.execute("""

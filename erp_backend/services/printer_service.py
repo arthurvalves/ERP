@@ -1,6 +1,7 @@
 import json
 import os
 import datetime
+from ..config import COMPANY
 
 CONFIG_FILE = "printer_config.json"
 
@@ -40,10 +41,10 @@ def generate_os_receipt_text(os_id: int, os_data: dict, items: list) -> str:
     now = datetime.datetime.now().strftime("%d/%m/%Y %H:%M")
     
     lines = []
-    lines.append("ODAIR AUTOCENTER".center(40))
-    lines.append("52.487.021/0001-87".center(40))
-    lines.append("RODOVIA AL-430 S/N.º".center(40))
-    lines.append("NOVA FLEXEIRAS - 57995-000".center(40))
+    lines.append(COMPANY["nome"].center(40))
+    lines.append(COMPANY["cnpj"].center(40))
+    lines.append(COMPANY["endereco"].center(40))
+    lines.append(COMPANY["cidade_cep"].center(40))
     lines.append("ORDEM DE SERVICO".center(40))
     lines.append("-" * 40)
     lines.append(format_line(f"OS NUM: {os_id:05d}", now))
@@ -77,11 +78,11 @@ def generate_os_receipt_text(os_id: int, os_data: dict, items: list) -> str:
 def generate_receipt_text(sale_id: int, cart: list, total: float, payment_method: str, desconto_total: float = 0.0) -> str:
     now = datetime.datetime.now().strftime("%d/%m/%Y %H:%M")
     
-    lines = ["ODAIR AUTOCENTER".center(40)]
-    lines.append("52.487.021/0001-87".center(40))
-    lines.append("RODOVIA AL-430 S/N.º".center(40))
-    lines.append("NOVA FLEXEIRAS - 57995-000".center(40))
-    lines.append("FONE: (82) 99970-5526".center(40))
+    lines = [COMPANY["nome"].center(40)]
+    lines.append(COMPANY["cnpj"].center(40))
+    lines.append(COMPANY["endereco"].center(40))
+    lines.append(COMPANY["cidade_cep"].center(40))
+    lines.append(f"FONE: {COMPANY['telefone']}".center(40))
     lines.append("-" * 40)
     lines.append(format_line("VENDA / CUPOM", now))
     lines.append(format_line(f"DOC: {sale_id:06d}", "OPERADOR: CAIXA 01"))

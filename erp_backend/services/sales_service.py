@@ -1,10 +1,13 @@
+import logging
 from ..utils.db import execute, transaction, execute_with_conn
 from ..services.stock_service import record_movement
 from ..utils.audit import log
 from ..core.events.event_bus import emit
-from erp_frontend.session import get_current_user_id
+from ..context import get_current_user_id
 from .cash_service import get_open_session, add_cash_movement
 from .finance_service import generate_installments_for_sale
+
+logger = logging.getLogger(__name__)
 
 def create_sale(customer_id: int, total: float, desconto_total: float, forma_pagamento: str, installments: int = 1, conn=None) -> int:
     # Modificação: O caixa se torna opcional. Se houver uma sessão aberta, a venda é vinculada.
@@ -34,7 +37,7 @@ def create_sale(customer_id: int, total: float, desconto_total: float, forma_pag
     try:
         emit('SaleCreated', {'sale_id': sid, 'total': total})
     except Exception:
-        pass
+        logger.exception("Erro ao emitir evento SaleCreated para venda #%s", sid)
     return sid
 
 def add_sale_item(sale_id: int, product_id: int, quantidade: float, preco_unitario: float, desconto_item: float = 0.0, conn=None):
@@ -44,14 +47,15 @@ def add_sale_item(sale_id: int, product_id: int, quantidade: float, preco_unitar
         
     cur = conn.cursor()
         
-    # 1. Verifica o stock atual
-    cur.execute("SELECT estoque_atual, nome, is_servico FROM products WHERE id = ?", (product_id,))
+    # 1. Verifica o stock atual e o custo real do produto
+    cur.execute("SELECT estoque_atual, nome, is_servico, custo FROM products WHERE id = ?", (product_id,))
     prod = cur.fetchone()
         
     if not prod:
         raise ValueError("Produto não encontrado.")
             
     is_servico = bool(prod['is_servico'])
+    custo_unitario = prod['custo'] if prod['custo'] is not None else 0.0
     if not is_servico and prod['estoque_atual'] < quantidade:
         raise ValueError(
             f"Estoque insuficiente para '{prod['nome']}'. "
@@ -67,9 +71,9 @@ def add_sale_item(sale_id: int, product_id: int, quantidade: float, preco_unitar
     # Captura o ID da linha que acabou de ser inserida
     item_id = cur.lastrowid
 
-    # 3. Regista o movimento de stock e o log de auditoria
+    # 3. Regista o movimento de stock (com custo real) e o log de auditoria
     if not is_servico:
-        record_movement(product_id, 'saida', -abs(quantidade), preco_unitario, 'PDV', sale_id, conn=conn)
+        record_movement(product_id, 'saida', -abs(quantidade), custo_unitario, 'PDV', sale_id, conn=conn)
     log('sale_item', item_id, 'CREATE', {'sale_id': sale_id, 'product_id': product_id, 'q': quantidade}, user_id=user_id, conn=conn)
     
     return item_id

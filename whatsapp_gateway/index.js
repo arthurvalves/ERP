@@ -6,6 +6,19 @@ const qrcode = require('qrcode-terminal');
 const app = express();
 app.use(express.json());
 
+const GATEWAY_TOKEN = process.env.GATEWAY_TOKEN || 'erp-local-secret-token';
+
+app.use((req, res, next) => {
+    const headerToken = req.headers['x-api-token'];
+    const authHeader = req.headers['authorization'] || '';
+    const bearerToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+
+    if (headerToken !== GATEWAY_TOKEN && bearerToken !== GATEWAY_TOKEN) {
+        return res.status(401).json({ error: 'Unauthorized: invalid or missing API token' });
+    }
+    next();
+});
+
 let sock = null;
 
 async function connectToWhatsApp() {
@@ -70,7 +83,8 @@ app.post('/send', async (req, res) => {
     }
 });
 
-const PORT = 3333;
-app.listen(PORT, () => {
-    console.log(`WhatsApp Gateway listening on http://localhost:${PORT}`);
+const HOST = '127.0.0.1';
+const PORT = process.env.PORT || 3333;
+app.listen(PORT, HOST, () => {
+    console.log(`WhatsApp Gateway listening on http://${HOST}:${PORT}`);
 });

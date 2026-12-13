@@ -1,7 +1,7 @@
 from ..models.customer import Customer
 from ..utils.db import transaction, fetchone, fetchall, execute_with_conn
 from ..utils.audit import log
-from erp_frontend.session import get_current_user_id
+from ..context import get_current_user_id
 from typing import List, Optional
 import logging
 

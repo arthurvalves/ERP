@@ -31,6 +31,10 @@ class CustomerModal(ctk.CTkToplevel):
         ui_effects.center_window(self, *theme.get_responsive_modal_size(self, "XL"))
         ui_effects.fade_in(self)
 
+    def _close(self):
+        from erp_frontend.components import ui_effects
+        ui_effects.fade_out_and_destroy(self)
+
     def destroy(self):
         # Override destroy for fade out? Or just call fade_out_and_destroy where needed.
         super().destroy()
@@ -207,9 +211,31 @@ class CustomerModal(ctk.CTkToplevel):
             self.telefone_entry.insert(0, customer.telefone or "")
             self.email_entry.insert(0, customer.email or "")
             
-            # Tenta preencher a rua inteira com o endereço legado
-            # Clientes novos salvos terão a string formatada
-            self.rua_entry.insert(0, customer.endereco or "")
+            endereco = (customer.endereco or "").strip()
+            if endereco:
+                parts = [p.strip() for p in endereco.split(" | ") if p.strip()]
+                positional = []
+                cep_val = ""
+                ref_val = ""
+                for part in parts:
+                    if part.startswith("CEP:"):
+                        val = part[len("CEP:"):].strip()
+                        if val and not cep_val:
+                            cep_val = val
+                    elif part.startswith("Ref:"):
+                        val = part[len("Ref:"):].strip()
+                        if val and not ref_val:
+                            ref_val = val
+                    else:
+                        positional.append(part)
+                if len(positional) >= 1:
+                    self.rua_entry.insert(0, positional[0])
+                if len(positional) >= 2:
+                    self.cidade_entry.insert(0, positional[1])
+                if cep_val:
+                    self.cep_entry.insert(0, cep_val)
+                if ref_val:
+                    self.ref_entry.insert(0, ref_val)
 
     def save_customer(self):
         from erp_frontend.components import ui_effects
@@ -224,11 +250,22 @@ class CustomerModal(ctk.CTkToplevel):
         cpf_cnpj_limpo = re.sub(r'[^0-9]', '', cpf_cnpj_raw)
         telefone_limpo = re.sub(r'[^0-9]', '', telefone_raw)
 
-        # Junta os pedaços do endereço para salvar no banco
-        endereco_final = f"{self.rua_entry.get().strip()} | {self.cidade_entry.get().strip()} | CEP: {self.cep_entry.get().strip()} | Ref: {self.ref_entry.get().strip()}"
-        
-        # Limpa barras sobrando caso o usuário não tenha preenchido tudo
-        endereco_final = endereco_final.replace(" |  | ", " | ").strip(" |")
+        # Junta apenas os pedaços não-vazios do endereço para salvar no banco
+        rua = self.rua_entry.get().strip()
+        cidade = self.cidade_entry.get().strip()
+        cep = self.cep_entry.get().strip()
+        ref = self.ref_entry.get().strip()
+
+        parts = []
+        if rua:
+            parts.append(rua)
+        if cidade:
+            parts.append(cidade)
+        if cep:
+            parts.append(f"CEP: {cep}")
+        if ref:
+            parts.append(f"Ref: {ref}")
+        endereco_final = " | ".join(parts)
 
         data = {
             "id": self.customer_id,

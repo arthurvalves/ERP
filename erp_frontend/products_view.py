@@ -309,7 +309,10 @@ class ProductModal(ctk.CTkToplevel):
         nome = self.ent_nome.get().strip()
         sku = self.ent_sku.get().strip()
         ean = self.ent_ean.get().strip()
-        ncm = self.ent_ncm.cget('state') == 'normal' and self.ent_ncm.get().strip() or self.initial_data.get('ncm', '')
+        prev_ncm_state = self.ent_ncm.cget('state')
+        self.ent_ncm.configure(state='normal')
+        ncm = self.ent_ncm.get().strip()
+        self.ent_ncm.configure(state=prev_ncm_state)
         cfop = self.ent_cfop.get().strip()
         is_servico = 1 if self.cb_tipo.get() == "Serviço" else 0
         categoria_nome = self.cb_categoria.get()
@@ -477,7 +480,7 @@ class ProductsView(ctk.CTkFrame):
         cur = conn.cursor()
 
         sql = """
-            SELECT p.id, p.nome, p.sku, p.codigo_barras, p.estoque_atual, p.custo, p.preco_venda, s.razao_social, c.nome as categoria_nome
+            SELECT p.id, p.nome, p.sku, p.codigo_barras, p.estoque_atual, p.estoque_minimo, p.is_servico, p.custo, p.preco_venda, s.razao_social, c.nome as categoria_nome
             FROM products p
             LEFT JOIN suppliers s ON p.fornecedor_id = s.id
             LEFT JOIN categories c ON p.categoria_id = c.id
@@ -495,7 +498,7 @@ class ProductsView(ctk.CTkFrame):
         cur.execute("SELECT COUNT(id) FROM products")
         total_prod = cur.fetchone()[0] or 0
         
-        cur.execute("SELECT COUNT(id) FROM products WHERE estoque_atual <= 5")
+        cur.execute("SELECT COUNT(id) FROM products WHERE COALESCE(is_servico, 0) = 0 AND estoque_minimo > 0 AND estoque_atual <= estoque_minimo")
         critical = cur.fetchone()[0] or 0
         
         cur.execute("SELECT SUM(estoque_atual * custo) FROM products WHERE estoque_atual > 0")
@@ -515,12 +518,16 @@ class ProductsView(ctk.CTkFrame):
             data = []
             for row in rows:
                 est = row['estoque_atual'] or 0.0
+                est_min = row['estoque_minimo'] or 0.0
+                is_servico = bool(row['is_servico'])
                 custo = row['custo'] or 0.0            
                 categoria = row['categoria_nome'] or "A CLASSIFICAR"
                 
-                if est <= 0:
+                if is_servico:
+                    status = "OK"
+                elif est <= 0:
                     status = "SEM ESTOQUE"
-                elif est <= 5:
+                elif est_min > 0 and est <= est_min:
                     status = "BAIXO"
                 else:
                     status = "OK"

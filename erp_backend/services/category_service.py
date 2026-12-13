@@ -1,7 +1,7 @@
 from typing import List, Optional
 from ..utils.db import fetchall, fetchone, execute, execute_with_conn, transaction
 from ..utils.audit import log
-from erp_frontend.session import get_current_user_id
+from ..context import get_current_user_id
 
 def get_all_categories(conn=None) -> List[dict]:
     """Retorna uma lista de todas as categorias de produtos."""

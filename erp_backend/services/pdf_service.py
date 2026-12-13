@@ -1,129 +1,264 @@
 from fpdf import FPDF
+import datetime
 import os
+from ..config import COMPANY
+
+
+def _count_multicell_lines(pdf: FPDF, width: float, height: float, text: str) -> int:
+    """Conta linhas de multi_cell usando a API do fpdf2 (dry_run=True, output='LINES'), com fallback 1.7.x."""
+    if not text:
+        return 1
+    try:
+        lines = pdf.multi_cell(width, height, text, dry_run=True, output="LINES")
+        return max(1, len(lines))
+    except TypeError:
+        lines = pdf.multi_cell(width, height, text, split_only=True)
+        return max(1, len(lines))
+
+
+def _enrich_os_data(os_data: dict, items: list) -> dict:
+    """Complementa os_data com cliente, telefone, KM, técnico e garantia a partir do banco se ausentes."""
+    enriched = dict(os_data or {})
+    os_id = enriched.get("id")
+
+    # Tenta extrair técnico diretamente dos itens em memória
+    if not enriched.get("tecnico"):
+        techs = sorted({
+            str(it.get("technician_name") or "").strip()
+            for it in (items or [])
+            if str(it.get("technician_name") or "").strip()
+        })
+        if techs:
+            enriched["tecnico"] = ", ".join(techs)
+
+    if os_id:
+        try:
+            from ..utils.db import get_connection
+            conn = get_connection()
+            cur = conn.cursor()
+            try:
+                row = cur.execute(
+                    """
+                    SELECT so.km_entrada, so.data_abertura, so.data_fechamento,
+                           c.nome AS cliente_nome, c.telefone AS cliente_telefone,
+                           v.plate AS vehicle_plate, v.brand AS vehicle_brand,
+                           v.model AS vehicle_model, v.current_km AS vehicle_km
+                    FROM service_orders so
+                    LEFT JOIN customers c ON so.customer_id = c.id
+                    LEFT JOIN vehicles v ON so.vehicle_id = v.id
+                    WHERE so.id = ?
+                    """,
+                    (os_id,),
+                ).fetchone()
+                if row:
+                    if not enriched.get("cliente_nome") and row["cliente_nome"]:
+                        enriched["cliente_nome"] = row["cliente_nome"]
+                    if not enriched.get("cliente_telefone") and row["cliente_telefone"]:
+                        enriched["cliente_telefone"] = row["cliente_telefone"]
+                    if not enriched.get("placa") and row["vehicle_plate"]:
+                        enriched["placa"] = row["vehicle_plate"]
+                    if not enriched.get("veiculo") and (row["vehicle_brand"] or row["vehicle_model"]):
+                        enriched["veiculo"] = f"{row['vehicle_brand'] or ''} {row['vehicle_model'] or ''}".strip()
+                    if enriched.get("km") is None:
+                        km_val = row["km_entrada"] if row["km_entrada"] is not None else row["vehicle_km"]
+                        if km_val is not None:
+                            enriched["km"] = km_val
+                    if not enriched.get("data_fechamento") and row["data_fechamento"]:
+                        enriched["data_fechamento"] = row["data_fechamento"]
+
+                if not enriched.get("tecnico"):
+                    trows = cur.execute(
+                        """
+                        SELECT DISTINCT u.username
+                        FROM service_order_items i
+                        JOIN users u ON i.technician_id = u.id
+                        WHERE i.service_order_id = ?
+                        """,
+                        (os_id,),
+                    ).fetchall()
+                    techs = [r["username"] for r in trows if r["username"]]
+                    if techs:
+                        enriched["tecnico"] = ", ".join(techs)
+
+                if enriched.get("garantia_dias") is None:
+                    grow = cur.execute(
+                        """
+                        SELECT MAX(COALESCE(p.dias_garantia, 0)) AS max_garantia
+                        FROM service_order_items i
+                        JOIN products p ON i.product_id = p.id
+                        WHERE i.service_order_id = ?
+                        """,
+                        (os_id,),
+                    ).fetchone()
+                    if grow and grow["max_garantia"] and int(grow["max_garantia"]) > 0:
+                        enriched["garantia_dias"] = int(grow["max_garantia"])
+            finally:
+                conn.close()
+        except Exception:
+            pass
+
+    if enriched.get("garantia_dias") is None:
+        enriched["garantia_dias"] = int(COMPANY.get("garantia_padrao_dias", 90))
+
+    return enriched
+
 
 def generate_os_pdf(filepath: str, os_data: dict, items: list):
-    # Força o modo de página estrito para evitar margens desalinhadas
+    data = _enrich_os_data(os_data, items)
+
     pdf = FPDF(format='A4')
     pdf.add_page()
-    
+
     # 1. MARGENS E FONTE
     pdf.set_margins(15, 15, 15)
     pdf.set_auto_page_break(auto=True, margin=20)
-    
-    # 2. CABEÇALHO
+
+    # 2. CABEÇALHO COM DADOS DA EMPRESA (config.COMPANY)
     pdf.set_xy(15, 15)
     pdf.set_font('Helvetica', 'B', 14)
-    pdf.cell(110, 10, "MINIERP SISTEMAS LTDA - AUTOCENTER", border=0, ln=0, align='L')
-    
+    pdf.cell(108, 7, COMPANY.get("nome", "AUTOCENTER"), border=0, ln=1, align='L')
+
+    pdf.set_font('Helvetica', '', 8.5)
+    pdf.set_x(15)
+    pdf.cell(108, 4.5, f"CNPJ: {COMPANY.get('cnpj', '')}  |  Fone: {COMPANY.get('telefone', '')}", border=0, ln=1, align='L')
+    pdf.set_x(15)
+    pdf.cell(108, 4.5, f"{COMPANY.get('endereco', '')} - {COMPANY.get('cidade_cep', '')}", border=0, ln=1, align='L')
+
     # Bloco com fundo cinza claro à direita
     pdf.set_fill_color(240, 240, 240)
-    pdf.rect(125, 15, 70, 14, style='F') # Aumentado para 14 para dar respiro
+    pdf.rect(125, 15, 70, 18, style='F')
 
-    pdf.set_font('Helvetica', 'B', 10)
+    pdf.set_font('Helvetica', 'B', 11)
     pdf.set_xy(125, 17)
-    pdf.cell(70, 4, f"O.S. N°: {os_data.get('id', 0):05d}", border=0, ln=1, align='C')
-    pdf.set_font('Helvetica', '', 10)
-    pdf.set_xy(125, 22)
-    pdf.cell(70, 4, f"Status: {os_data.get('status', 'N/A')}", border=0, ln=1, align='C')
-    
-    # --- 3. BLOCOS DELIMITADOS (DADOS DO VEÍCULO) ---
-    pdf.set_xy(15, 75)
-    pdf.set_font('Helvetica', 'B', 10)
-    pdf.cell(0, 6, "Dados do Veículo", border=0, ln=1)
-    
-    # Desenha o box com altura calculada para envelopar o texto perfeitamente
-    y_box_veiculo = pdf.get_y()
-    pdf.rect(15, y_box_veiculo, 180, 12)
-    # Linha divisória no meio do box (15 + 90 = 105)
-    pdf.line(105, y_box_veiculo, 105, y_box_veiculo + 12)
+    pdf.cell(70, 5, f"O.S. N°: {int(data.get('id', 0) or 0):05d}", border=0, ln=1, align='C')
+    pdf.set_font('Helvetica', '', 9.5)
+    pdf.set_xy(125, 22.5)
+    pdf.cell(70, 4.5, f"Status: {data.get('status', 'N/A')}", border=0, ln=1, align='C')
+    pdf.set_xy(125, 27)
+    pdf.set_font('Helvetica', '', 8.5)
+    pdf.cell(70, 4.5, f"Emissão: {datetime.datetime.now().strftime('%d/%m/%Y %H:%M')}", border=0, ln=1, align='C')
 
-    pdf.set_font('Helvetica', '', 10)
-    veiculo = os_data.get('veiculo', '')
-    placa = os_data.get('placa', '')
-    pdf.set_xy(17, y_box_veiculo + 4) # Alinhamento interno com margem de 2mm
-    pdf.cell(85, 4, f"Veículo: {veiculo}")
-    pdf.set_xy(108, y_box_veiculo + 4) # Posicionamento exato para a placa
-    pdf.cell(85, 4, f"Placa: {placa}", ln=1)
-    
-    # --- BLOCO DIAGNÓSTICO (ALTURA DINÂMICA COMPORTADA) --- 
-    pdf.set_xy(15, y_box_veiculo + 28)
+    # --- 3. DADOS DO CLIENTE E VEÍCULO ---
+    pdf.set_xy(15, 38)
+    pdf.set_font('Helvetica', 'B', 10)
+    pdf.cell(0, 6, "Dados do Cliente e Veículo", border=0, ln=1)
+
+    y_box = pdf.get_y()
+    box_h = 26
+    pdf.rect(15, y_box, 180, box_h)
+    pdf.line(105, y_box, 105, y_box + box_h)
+    pdf.line(15, y_box + 13, 195, y_box + 13)
+
+    cliente_nome = str(data.get('cliente_nome') or 'Não informado')[:38]
+    cliente_tel = str(data.get('cliente_telefone') or 'Não informado')[:25]
+    veiculo = str(data.get('veiculo') or 'N/A')[:36]
+    placa = str(data.get('placa') or 'N/A')[:14]
+    km_raw = data.get('km')
+    km_str = f"{km_raw} km" if km_raw not in (None, '') else "Não informado"
+    tecnico = str(data.get('tecnico') or 'Não atribuído')[:34]
+
+    pdf.set_font('Helvetica', '', 9.5)
+    # Linha 1 do box: Cliente | Telefone
+    pdf.set_xy(17, y_box + 4)
+    pdf.cell(86, 5, f"Cliente: {cliente_nome}")
+    pdf.set_xy(108, y_box + 4)
+    pdf.cell(85, 5, f"Telefone: {cliente_tel}")
+
+    # Linha 2 do box: Veículo + Placa | KM + Técnico
+    pdf.set_xy(17, y_box + 15)
+    pdf.cell(86, 4.5, f"Veículo: {veiculo}")
+    pdf.set_xy(17, y_box + 20)
+    pdf.cell(86, 4.5, f"Placa: {placa}")
+
+    pdf.set_xy(108, y_box + 15)
+    pdf.cell(85, 4.5, f"KM: {km_str}")
+    pdf.set_xy(108, y_box + 20)
+    pdf.cell(85, 4.5, f"Técnico: {tecnico}")
+
+    # --- BLOCO DIAGNÓSTICO (ALTURA DINÂMICA COMPORTADA) ---
+    pdf.set_xy(15, y_box + box_h + 6)
     pdf.set_font('Helvetica', 'B', 10)
     pdf.cell(0, 6, "Diagnóstico / Relato do Cliente", border=0, ln=1)
-    
-    desc = os_data.get('descricao_problema', '')
-    
-    # Técnica Sênior: Retângulo fixo visual na base, mas conteúdo elástico por dentro
+
+    desc = str(data.get('descricao_problema') or '').strip()
+
     y_box_desc = pdf.get_y()
     pdf.set_font('Helvetica', '', 10)
 
-    # Calcula quantas linhas o texto vai ocupar para setar a altura mínima do Box em 20mm
-    num_linhas = len(pdf.multi_cell(176, 5, desc, split_only=True))
-    altura_calculada = max(20, (num_linhas * 5) + 6)
+    num_linhas = _count_multicell_lines(pdf, 174, 5, desc)
+    altura_calculada = max(18, (num_linhas * 5) + 6)
 
-    # Desenha o contorno perfeito
     pdf.rect(15, y_box_desc, 180, altura_calculada)
     pdf.set_xy(18, y_box_desc + 3)
-    pdf.multi_cell(174, 5, desc, border=0) # Escreve o texto sem borda interna redundante
+    pdf.multi_cell(174, 5, desc, border=0)
 
-    # Posiciona o cursor de forma segura após o término do bloco elástico
-    pdf.set_xy(15, y_box_desc + altura_calculada + 15)
-    
-    # --- 4. TABELA DE ITENS --- 
+    pdf.set_xy(15, y_box_desc + altura_calculada + 8)
+
+    # --- 4. TABELA DE ITENS ---
     pdf.set_font('Helvetica', 'B', 10)
-    pdf.set_fill_color(40, 40, 40) # Fundo escuro conforme o prompt de melhoria
-    pdf.set_text_color(255, 255, 255) # Texto branco
+    pdf.set_fill_color(40, 40, 40)
+    pdf.set_text_color(255, 255, 255)
 
     pdf.cell(130, 8, "  Descrição", border=0, fill=True)
     pdf.cell(20, 8, "Qtd", border=0, align='C', fill=True)
     pdf.cell(30, 8, "Subtotal  ", border=0, align='R', fill=True, ln=1)
-    
-    # Reseta cores para listagem dos itens
+
     pdf.set_text_color(0, 0, 0)
     pdf.set_font('Helvetica', '', 10)
-    
-    for it in items:
-        t = it.get('tipo', 'peca').upper()
+
+    for it in (items or []):
+        t = str(it.get('tipo', 'peca')).upper()
         q = float(it.get('quantidade', 0))
         vu = float(it.get('preco_unitario', 0.0))
         sub = (q * vu) - float(it.get('desconto_item', 0.0))
         nome = f" [{t}] {it.get('nome', '')}"
-        
-        # Alinhamento elegante usando linhas finas inferiores ('B')
+
         pdf.cell(130, 8, nome[:70], border='B')
         pdf.cell(20, 8, f"{q:.2f}", border='B', align='C')
         pdf.cell(30, 8, f"R$ {sub:.2f}", border='B', align='R', ln=1)
-        
+
     pdf.ln(4)
-    
+
     # --- 5. TOTALIZADORES ---
     pdf.set_font('Helvetica', '', 10)
     pdf.cell(150, 6, "Total Peças:", align='R')
-    pdf.cell(30, 6, f"R$ {os_data.get('total_pecas', 0.0):.2f}", align='R', ln=1)
-    
+    pdf.cell(30, 6, f"R$ {float(data.get('total_pecas', 0.0)):.2f}", align='R', ln=1)
+
     pdf.cell(150, 6, "Total M.O.:", align='R')
-    pdf.cell(30, 6, f"R$ {os_data.get('total_servicos', 0.0):.2f}", align='R', ln=1)
-    
+    pdf.cell(30, 6, f"R$ {float(data.get('total_servicos', 0.0)):.2f}", align='R', ln=1)
+
     pdf.set_font('Helvetica', 'B', 11)
     pdf.cell(150, 8, "TOTAL GERAL:", align='R')
-    pdf.cell(30, 8, f"R$ {os_data.get('total_geral', 0.0):.2f}", align='R', ln=1)
-    
-    # --- 6. ASSINATURAS (BLINDADAS CONTRA QUEBRA DE PÁGINA) --- 
-    # Se o cursor atual estiver muito perto da base, joga as assinaturas para a próxima folha
+    pdf.cell(30, 8, f"R$ {float(data.get('total_geral', 0.0)):.2f}", align='R', ln=1)
+
+    # --- 6. INFORMAÇÕES DE GARANTIA ---
+    garantia_dias = int(data.get('garantia_dias', COMPANY.get('garantia_padrao_dias', 90)) or 90)
+    pdf.ln(4)
+    pdf.set_font('Helvetica', 'B', 9.5)
+    pdf.cell(0, 5, "Termo de Garantia", border=0, ln=1)
+    pdf.set_font('Helvetica', '', 8.5)
+    garantia_texto = (
+        f"Garantia de {garantia_dias} dias para serviços executados e peças fornecidas, "
+        f"contados a partir da data de entrega/fechamento desta Ordem de Serviço, "
+        f"mediante apresentação deste documento."
+    )
+    pdf.multi_cell(180, 4.5, garantia_texto, border=0)
+
+    # --- 7. ASSINATURAS (BLINDADAS CONTRA QUEBRA DE PÁGINA) ---
     if pdf.get_y() > 240:
         pdf.add_page()
-        
-    pdf.set_y(-30) # Força o posicionamento no rodapé da página vigente com segurança
+
+    pdf.set_y(-30)
     pdf.set_font('Helvetica', '', 10)
-    
+
     y_line = pdf.get_y()
-    pdf.line(25, y_line, 85, y_line) # Linha da assinatura do cliente
-    pdf.line(125, y_line, 185, y_line) # Linha da assinatura do técnico
-    
+    pdf.line(25, y_line, 85, y_line)
+    pdf.line(125, y_line, 185, y_line)
+
     pdf.set_y(y_line + 2)
     pdf.cell(10, 5, "", border=0)
     pdf.cell(60, 5, "Assinatura Cliente", align='C')
     pdf.cell(40, 5, "", border=0)
     pdf.cell(60, 5, "Assinatura Técnico", align='C', ln=1)
-    
-    # Emissão final do documento faturado
+
     pdf.output(filepath)

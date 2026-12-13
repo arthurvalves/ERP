@@ -2,41 +2,47 @@ import tkinter as tk
 from tkinter import ttk
 from erp_frontend import theme
 
+_configured_styles = set()
+
+
 class TableComponent(ttk.Treeview):
     def __init__(self, master, columns, **kwargs):
         style_name = kwargs.pop("style", None) or "Treeview"
         super().__init__(master, columns=columns, show="headings", style=style_name, **kwargs)
 
-        style = ttk.Style()
-        style.theme_use("default")
+        if style_name not in _configured_styles:
+            style = ttk.Style()
+            if style.theme_use() in ("vista", "xpnative", "winnative"):
+                style.theme_use("default")
 
-        heading_style = f"{style_name}.Heading" if style_name != "Treeview" else "Treeview.Heading"
+            heading_style = f"{style_name}.Heading" if style_name != "Treeview" else "Treeview.Heading"
 
-        style.configure(
-            style_name,
-            background=theme.CARD_ALT,
-            foreground=theme.TEXT,
-            fieldbackground=theme.CARD_ALT,
-            rowheight=32,
-            borderwidth=0,
-            font=(theme.FONT_FAMILY, 11),
-        )
-        style.configure(
-            heading_style,
-            background=theme.CARD,
-            foreground=theme.TEXT,
-            relief="flat",
-            font=(theme.FONT_FAMILY, 11, "bold"),
-        )
-        style.map(
-            heading_style,
-            background=[("active", theme.SECONDARY)],
-        )
-        style.map(
-            style_name,
-            background=[("selected", theme.PRIMARY)],
-            foreground=[("selected", theme.PRIMARY_FOREGROUND)],
-        )
+            style.configure(
+                style_name,
+                background=theme.CARD_ALT,
+                foreground=theme.TEXT,
+                fieldbackground=theme.CARD_ALT,
+                rowheight=32,
+                borderwidth=0,
+                font=(theme.FONT_FAMILY, 11),
+            )
+            style.configure(
+                heading_style,
+                background=theme.CARD,
+                foreground=theme.TEXT,
+                relief="flat",
+                font=(theme.FONT_FAMILY, 11, "bold"),
+            )
+            style.map(
+                heading_style,
+                background=[("active", theme.SECONDARY)],
+            )
+            style.map(
+                style_name,
+                background=[("selected", theme.PRIMARY)],
+                foreground=[("selected", theme.PRIMARY_FOREGROUND)],
+            )
+            _configured_styles.add(style_name)
 
         self.tag_configure("odd", background="#282828")
         self.tag_configure("even", background=theme.CARD_ALT)

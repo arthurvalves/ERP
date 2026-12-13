@@ -1,10 +1,14 @@
 """Script para inicializar o DB e executar um demo de importação NF-e e venda PDV."""
+import logging
 from erp_backend.database.init_db import init_db
+from erp_backend.database.migrations_autocenter import run_autocenter_migrations
 from erp_backend.core.nfe_processor import process_nfe_xml
 from erp_backend.utils.db import get_connection, fetchone
 from erp_backend.services.sales_service import process_sale_transaction
 # import handlers to register event subscriptions
-import erp_backend.core.events.handlers
+import erp_backend.core.events.handlers  # noqa: F401
+
+logger = logging.getLogger(__name__)
 
 SAMPLE_NFE = '''<?xml version="1.0" encoding="UTF-8"?>
 <NFe>
@@ -31,7 +35,8 @@ SAMPLE_NFE = '''<?xml version="1.0" encoding="UTF-8"?>
 
 def demo():
     db = init_db()
-    print('DB inicializado em', db)
+    run_autocenter_migrations(db_path=db)
+    print('DB inicializado e migrado em', db)
     print('Processando NF-e demo...')
     try:
       process_nfe_xml(SAMPLE_NFE)

@@ -1,6 +1,9 @@
 import customtkinter as ctk
 import sqlite3
 from datetime import datetime, timedelta
+import logging
+
+logger = logging.getLogger(__name__)
 
 from erp_backend.utils.db import get_connection
 from erp_backend.services import maintenance_service
@@ -134,10 +137,10 @@ class DashboardView(ctk.CTkFrame):
         cur = conn.cursor()
         try:
             # Metrics
-            cur.execute("SELECT COALESCE(SUM(total), 0) AS total_sales FROM sales WHERE strftime('%Y-%m', data) = strftime('%Y-%m', 'now', 'localtime')")
+            cur.execute("SELECT COALESCE(SUM(total), 0) AS total_sales FROM sales WHERE strftime('%Y-%m', data, 'localtime') = strftime('%Y-%m', 'now', 'localtime')")
             total_sales = cur.fetchone()["total_sales"] or 0
             
-            cur.execute("SELECT COALESCE(SUM(total), 0) AS last_sales FROM sales WHERE strftime('%Y-%m', data) = strftime('%Y-%m', 'now', 'localtime', '-1 month')")
+            cur.execute("SELECT COALESCE(SUM(total), 0) AS last_sales FROM sales WHERE strftime('%Y-%m', data, 'localtime') = strftime('%Y-%m', 'now', 'localtime', 'start of month', '-1 month')")
             last_sales = cur.fetchone()["last_sales"] or 0
             
             if last_sales > 0:
@@ -163,7 +166,7 @@ class DashboardView(ctk.CTkFrame):
             for i in range(6, -1, -1):
                 d = datetime.now() - timedelta(days=i)
                 d_str = d.strftime('%Y-%m-%d')
-                cur.execute("SELECT COALESCE(SUM(total), 0) as t FROM sales WHERE date(data) = ?", (d_str,))
+                cur.execute("SELECT COALESCE(SUM(total), 0) as t FROM sales WHERE date(data, 'localtime') = ?", (d_str,))
                 val = cur.fetchone()["t"] or 0
                 days.append(d.strftime('%d/%m'))
                 values.append(val)
@@ -180,7 +183,7 @@ class DashboardView(ctk.CTkFrame):
                 ORDER BY so.data_abertura DESC LIMIT 5
             """)
             for os_row in cur.fetchall():
-                self.tbl_os.insert("", "end", values=(f"#{os_row['id']}", os_row['placa'], os_row['veiculo'], os_row['status'].upper()))
+                self.tbl_os.insert("", "end", values=(f"#{os_row['id']}", os_row['plate'] or '--', os_row['veiculo'] or '--', (os_row['status'] or '').upper()))
 
             for row in self.tbl_payables.get_children(): self.tbl_payables.delete(row)
             cur.execute("SELECT ap.due_date, s.razao_social, ap.amount, ap.status FROM accounts_payable ap LEFT JOIN suppliers s ON ap.supplier_id = s.id WHERE ap.status = 'pending' ORDER BY ap.due_date ASC LIMIT 5")
@@ -189,7 +192,8 @@ class DashboardView(ctk.CTkFrame):
                     dt_obj = datetime.strptime(pay_row['due_date'], "%Y-%m-%d")
                     dt_str = dt_obj.strftime("%d/%m/%Y")
                     status_str = "ATRASADA" if dt_obj.date() < datetime.now().date() else "PENDENTE"
-                except: 
+                except (ValueError, TypeError) as e:
+                    logger.warning("Data de vencimento inválida %r: %s", pay_row['due_date'], e)
                     dt_str = pay_row['due_date']
                     status_str = "PENDENTE"
                 self.tbl_payables.insert("", "end", values=(dt_str, pay_row['razao_social'] or 'Comissão Técnico', f"R$ {pay_row['amount']:.2f}", status_str))
@@ -201,7 +205,8 @@ class DashboardView(ctk.CTkFrame):
             try:
                 manut_alerts = maintenance_service.get_maintenance_alerts()
                 manut_count = sum(1 for a in manut_alerts if ((a['current_km'] or 0) - (a['km_at_last_change'] or 0)) >= a['interval_km'])
-            except:
+            except Exception as e:
+                logger.exception("Erro ao obter alertas de manutenção: %s", e)
                 manut_count = 0
 
             total_notifs = parcelas_count + manut_count
@@ -216,7 +221,7 @@ class DashboardView(ctk.CTkFrame):
                 self.notif_subtitle.configure(text="Nenhuma pendência no momento ✅", text_color=theme.TEXT_MUTED)
 
         except Exception as e:
-            print("Erro no refresh do DB:", e)
+            logger.exception("Erro no refresh do DB: %s", e)
         finally:
             conn.close()
 
@@ -261,7 +266,7 @@ class DashboardView(ctk.CTkFrame):
             chart.pack(fill="both", expand=True)
             
         except Exception as e:
-            print("Erro CF chart:", e)
+            logger.exception("Erro CF chart: %s", e)
         finally:
             if 'conn' in locals(): conn.close()
 

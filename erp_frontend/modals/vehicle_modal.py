@@ -21,7 +21,7 @@ class VehicleModal(ctk.CTkToplevel):
         
         self.withdraw() # Evita o pulo
 
-        self.protocol("WM_DELETE_WINDOW", self._close)
+        self.protocol("WM_DELETE_WINDOW", self._cancel)
         self._setup_ui(initial_plate)
         self._load_vehicle()
         self.after(10, self._show_window)
@@ -68,7 +68,7 @@ class VehicleModal(ctk.CTkToplevel):
         buttons = ctk.CTkFrame(self, fg_color="transparent")
         buttons.pack(fill="x", padx=20, pady=(0, 20))
 
-        cancel_button = ctk.CTkButton(buttons, text="CANCELAR", height=45, command=self._close, **theme.btn_secondary())
+        cancel_button = ctk.CTkButton(buttons, text="CANCELAR", height=45, command=self._cancel, **theme.btn_secondary())
         cancel_button.pack(side="left", expand=True, fill="x", padx=(0, 5))
 
         save_button = ctk.CTkButton(buttons, text="✅ SALVAR VEÍCULO", height=45, command=self._save, **theme.btn_primary())
@@ -158,9 +158,12 @@ class VehicleModal(ctk.CTkToplevel):
         ui_effects.show_toast(self.master, "Veículo salvo com sucesso!", "success")
         self._close()
 
+    def _cancel(self):
+        self.result = None
+        self._close()
+
     def _close(self):
         from erp_frontend.components import ui_effects
-        self.result = None
         ui_effects.fade_out_and_destroy(self)
 
     def get_input(self):

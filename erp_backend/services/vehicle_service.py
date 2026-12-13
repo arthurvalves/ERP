@@ -8,13 +8,31 @@ def create_or_update_vehicle(vehicle: Vehicle, conn=None) -> int:
     existing = fetchone("SELECT id FROM vehicles WHERE plate = ?", (vehicle.plate,), conn=conn)
     if existing:
         vehicle.id = existing['id']
-        sql = "UPDATE vehicles SET customer_id=?, brand=?, model=?, year=? WHERE id=?"
-        params = (vehicle.customer_id, vehicle.brand, vehicle.model, vehicle.year, vehicle.id)
+        sql = "UPDATE vehicles SET customer_id=?, brand=?, model=?, year=?, color=?, vin=?, current_km=? WHERE id=?"
+        params = (
+            vehicle.customer_id,
+            vehicle.brand,
+            vehicle.model,
+            vehicle.year,
+            vehicle.color,
+            vehicle.vin,
+            vehicle.current_km,
+            vehicle.id,
+        )
         execute(sql, params, conn=conn)
         return vehicle.id
     else:
-        sql = "INSERT INTO vehicles (customer_id, plate, brand, model, year) VALUES (?, ?, ?, ?, ?)"
-        params = (vehicle.customer_id, vehicle.plate, vehicle.brand, vehicle.model, vehicle.year)
+        sql = "INSERT INTO vehicles (customer_id, plate, brand, model, year, color, vin, current_km) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+        params = (
+            vehicle.customer_id,
+            vehicle.plate,
+            vehicle.brand,
+            vehicle.model,
+            vehicle.year,
+            vehicle.color,
+            vehicle.vin,
+            vehicle.current_km,
+        )
         return execute(sql, params, conn=conn)
 
 

@@ -1,7 +1,10 @@
+import logging
 from ..utils.db import execute, execute_with_conn, fetchall, fetchone
 from ..utils.audit import log
 from ..core.events.event_bus import emit
-from erp_frontend.session import get_current_user_id
+from ..context import get_current_user_id
+
+logger = logging.getLogger(__name__)
 
 def record_movement(product_id: int, tipo: str, quantidade: float, custo_unitario: float, origem: str, referencia_id: int = None, conn=None):
     sql = """
@@ -20,7 +23,7 @@ def record_movement(product_id: int, tipo: str, quantidade: float, custo_unitari
     try:
         emit('StockUpdated', {'product_id': product_id, 'movement_id': mov_id, 'quantidade': quantidade})
     except Exception:
-        pass
+        logger.exception("Erro ao emitir evento StockUpdated para produto #%s", product_id)
     return mov_id
 
 def recompute_stock(product_id: int, conn=None):

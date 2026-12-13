@@ -2,6 +2,7 @@ import urllib.parse
 import webbrowser
 import requests
 from datetime import datetime
+from ..config import WHATSAPP_GATEWAY_URL, GATEWAY_TOKEN
 
 def _dispatch_whatsapp_message(phone_digits: str, msg: str):
     """
@@ -10,8 +11,9 @@ def _dispatch_whatsapp_message(phone_digits: str, msg: str):
     """
     try:
         response = requests.post(
-            "http://localhost:3333/send", 
-            json={"number": phone_digits, "text": msg}, 
+            f"{WHATSAPP_GATEWAY_URL.rstrip('/')}/send",
+            json={"number": phone_digits, "text": msg},
+            headers={"x-api-token": GATEWAY_TOKEN},
             timeout=3
         )
         if response.status_code == 200:

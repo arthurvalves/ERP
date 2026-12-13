@@ -1,9 +1,122 @@
 from ..models.product import Product
 from ..utils.db import fetchone, fetchall, execute, execute_with_conn
-from typing import Optional, List
+from typing import Optional, List, Dict, Any
 from ..core.normalizer import normalize
+from ..core.nfe.nfe_xml_parser import map_supplier_cfop_to_sale_cfop
 from ..utils.audit import log
 from ..core.events.event_bus import emit
+from . import pricing_service
+
+
+def _clean_ean(raw_ean: Optional[str]) -> Optional[str]:
+    if not raw_ean:
+        return None
+    val = str(raw_ean).strip()
+    if not val or "SEM GTIN" in val.upper() or val == "0" or set(val) == {"0"}:
+        return None
+    return val
+
+
+def create_product_from_nfe(
+    item_data: Dict[str, Any],
+    supplier_id: Optional[int],
+    chave_acesso: str,
+    categoria_id: Optional[int] = None,
+    conn=None,
+) -> Dict[str, Any]:
+    """
+    Cria um produto a partir de um item de NF-e, calculando preço de venda via pricing_service
+    e mapeando o CFOP do fornecedor para o CFOP interno de venda.
+    """
+    cprod = str(item_data.get('cProd') or '').strip()
+    chave_tail = (chave_acesso or '000000')[-6:]
+    sku = f"SKU-{chave_tail}-{cprod}" if cprod else f"SKU-{chave_tail}"
+
+    # Garante unicidade do SKU caso já exista
+    suffix = 1
+    base_sku = sku
+    while fetchone("SELECT id FROM products WHERE sku = ?", (sku,), conn=conn):
+        suffix += 1
+        sku = f"{base_sku}-{suffix}"
+
+    nome = (item_data.get('xProd') or '').strip()
+    nome_norm = normalize(nome)
+    ean = _clean_ean(item_data.get('cEAN')) or _clean_ean(item_data.get('cEANTrib'))
+    ncm = (item_data.get('NCM') or '').strip()
+    custo = float(item_data.get('custo_real', item_data.get('vUnCom', 0.0)) or 0.0)
+    cfop_padrao = item_data.get('cfop_venda_padrao') or map_supplier_cfop_to_sale_cfop(item_data.get('CFOP', ''))
+
+    preco_venda, margem_padrao = pricing_service.calculate_sale_price_and_margin(
+        custo=custo,
+        categoria_id=categoria_id,
+        conn=conn,
+    )
+
+    sql = """
+    INSERT INTO products (
+        sku, nome, nome_normalizado, codigo_barras, ncm, referencia,
+        fornecedor_id, categoria_id, custo, margem_padrao, preco_venda,
+        estoque_atual, cfop_padrao
+    )
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
+    """
+    params = (
+        sku,
+        nome,
+        nome_norm,
+        ean,
+        ncm,
+        cprod,
+        supplier_id,
+        categoria_id,
+        custo,
+        margem_padrao,
+        preco_venda,
+        cfop_padrao,
+    )
+    if conn is not None:
+        product_id = execute_with_conn(conn, sql, params)
+    else:
+        product_id = execute(sql, params)
+
+    log(
+        'product',
+        product_id,
+        'create',
+        {
+            'sku': sku,
+            'nome': nome,
+            'categoria_id': categoria_id,
+            'fonte_categoria': 'auto',
+            'custo': custo,
+            'margem_padrao': margem_padrao,
+            'preco_venda': preco_venda,
+            'cfop_padrao': cfop_padrao,
+        },
+        conn=conn,
+    )
+
+    try:
+        emit('ProductCreated', {'product_id': product_id, 'sku': sku})
+    except Exception:
+        pass
+
+    return {
+        'id': product_id,
+        'sku': sku,
+        'nome': nome,
+        'nome_normalizado': nome_norm,
+        'codigo_barras': ean,
+        'ncm': ncm,
+        'referencia': cprod,
+        'fornecedor_id': supplier_id,
+        'categoria_id': categoria_id,
+        'custo': custo,
+        'margem_padrao': margem_padrao,
+        'preco_venda': preco_venda,
+        'estoque_atual': 0.0,
+        'cfop_padrao': cfop_padrao,
+    }
 
 
 def create_product(product: Product, conn=None) -> int:

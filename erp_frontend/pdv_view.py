@@ -120,6 +120,7 @@ class PaymentModal(ctk.CTkToplevel):
         self.current_payment_method = "DINHEIRO"
         self.customer_id = None
         self.credit_installments_count = 1
+        self._processing_sale = False
         
         self.setup_ui()
         self.bind_shortcuts()
@@ -349,6 +350,15 @@ class PaymentModal(ctk.CTkToplevel):
             ui_effects.show_toast(self, "Cliente vinculado com sucesso!", "success")
 
     def confirm(self):
+        if self._processing_sale:
+            return
+        self._processing_sale = True
+        try:
+            self._confirm_sale()
+        finally:
+            self._processing_sale = False
+
+    def _confirm_sale(self):
         final_total, desc_total, interest_added = self.calculate_final_total()
         payment_method = self.current_payment_method
         installments = 1
@@ -377,21 +387,32 @@ class PaymentModal(ctk.CTkToplevel):
         elif payment_method == "CARTÃO DE CRÉDITO":
             installments = self.credit_installments_count
             
+        ratio = 1.0
         if interest_added > 0:
             ui_effects.show_toast(self, f"Acréscimo de R$ {interest_added:.2f} aplicado nos itens.", "info")
             if self.total > 0:
                 ratio = (self.total + interest_added) / self.total
-                for i in self.cart:
-                    i['preco_unitario'] *= ratio
 
-        items = [{'product_id': i['product'].id, 'quantidade': i['quantidade'], 'preco_unitario': i['preco_unitario'], 'desconto_item': i.get('desconto_item', 0.0)} for i in self.cart]
+        receipt_cart = [
+            {**i, 'preco_unitario': i['preco_unitario'] * ratio}
+            for i in self.cart
+        ]
+        items = [
+            {
+                'product_id': i['product'].id,
+                'quantidade': i['quantidade'],
+                'preco_unitario': i['preco_unitario'] * ratio,
+                'desconto_item': i.get('desconto_item', 0.0),
+            }
+            for i in self.cart
+        ]
         try:
             sale_id = process_sale_transaction(customer_id=self.customer_id, items=items, forma_pagamento=payment_method, desconto_total=desc_total, installments=installments)
             
             if self.chk_imprimir.get():
                 printer_name = get_default_printer()
                 # pass true final_total and effective discount for the receipt
-                text_receipt = generate_receipt_text(sale_id, self.cart, final_total, payment_method, desc_total)
+                text_receipt = generate_receipt_text(sale_id, receipt_cart, final_total, payment_method, desc_total)
 
                 if printer_name == "PDF (Salvar arquivo)":
                     import os
