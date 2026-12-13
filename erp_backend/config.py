@@ -16,9 +16,6 @@ COMPANY = {
     "garantia_padrao_dias": 90,
 }
 
-WHATSAPP_GATEWAY_URL = os.environ.get("WHATSAPP_GATEWAY_URL", "http://127.0.0.1:3333")
-GATEWAY_TOKEN = os.environ.get("GATEWAY_TOKEN", "erp-local-secret-token")
-
 DEFAULTS = {
     "DB_PATH": DB_PATH,
 }

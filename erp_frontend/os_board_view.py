@@ -248,6 +248,8 @@ class OSBoardView(ctk.CTkFrame):
             col.set_count(counts.get(status, 0))
 
     def _start_drag(self, card, event):
+        if card.os_data.get('status') == 'Faturada':
+            return
         if self.dragging_card is None:
             self.dragging_card = card
             try:
@@ -284,14 +286,62 @@ class OSBoardView(ctk.CTkFrame):
             self.handle_drop(card.os_data['id'], target_status)
 
     def handle_drop(self, os_id, new_status):
-        self.update_os_status(os_id, new_status)
+        from erp_frontend.components import ui_effects
+
+        conn = get_connection()
+        try:
+            row = conn.execute(
+                "SELECT status, customer_id, vehicle_id FROM service_orders WHERE id = ?",
+                (os_id,),
+            ).fetchone()
+        finally:
+            conn.close()
+
+        prev_status = row["status"] if row else None
+        customer_id = row["customer_id"] if row else None
+        vehicle_id = row["vehicle_id"] if row else None
+
+        try:
+            self.update_os_status(os_id, new_status)
+        except ValueError as e:
+            ui_effects.show_toast(self, str(e), "warning")
+            return
+
+        if new_status == "Concluída" and prev_status != "Concluída":
+            self._prompt_vehicle_ready_whatsapp(os_id, customer_id, vehicle_id)
+
+    def _prompt_vehicle_ready_whatsapp(self, os_id, customer_id, vehicle_id):
+        from tkinter import messagebox
+        from erp_backend.services import customer_service, notification_service, vehicle_service, whatsapp_service
+        from erp_frontend.components import ui_effects
+
+        if not os_id or notification_service.was_sent("os_ready", os_id):
+            return
+        if not messagebox.askyesno("Veículo Pronto", "Avisar o cliente no WhatsApp que o veículo está pronto?"):
+            return
+
+        customer = customer_service.get_customer_by_id(customer_id)
+        vehicle = vehicle_service.get_vehicle_by_id(vehicle_id)
+        if not customer or not customer.telefone:
+            ui_effects.show_toast(self, "Telefone inválido", "warning")
+            return
+        try:
+            whatsapp_service.send_vehicle_ready_whatsapp(
+                telefone=customer.telefone,
+                customer_name=customer.nome_razao_social,
+                vehicle_model=(vehicle.model if vehicle else ""),
+                vehicle_plate=(vehicle.plate if vehicle else ""),
+                os_id=os_id,
+            )
+            ui_effects.show_toast(self, "WhatsApp aberto para avisar cliente!", "success")
+        except ValueError as e:
+            ui_effects.show_toast(self, str(e), "warning")
+        except Exception as e:
+            ui_effects.show_toast(self, f"Não foi possível abrir o WhatsApp: {e}", "warning")
 
     def update_os_status(self, os_id, new_status):
-        conn = get_connection()
-        cur = conn.cursor()
-        cur.execute("UPDATE service_orders SET status = ? WHERE id = ?", (new_status, os_id))
-        conn.commit()
-        conn.close()
+        from erp_backend.services import os_service
+        os_service.update_os_status(os_id, new_status)
         self.load_data()
 
     def edit_os(self, os_data):

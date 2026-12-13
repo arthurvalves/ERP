@@ -10,7 +10,7 @@ from .migrations_autocenter import (
 
 logger = logging.getLogger(__name__)
 
-CURRENT_SCHEMA_VERSION = 3
+CURRENT_SCHEMA_VERSION = 4
 
 
 def _migrate_v1(conn: sqlite3.Connection) -> None:
@@ -39,10 +39,48 @@ def _migrate_v3(conn: sqlite3.Connection) -> None:
     add_column_if_missing(cur, "accounts_receivable", "reminded", "INTEGER DEFAULT 0")
 
 
+def _migrate_v4(conn: sqlite3.Connection) -> None:
+    """v4: Fila semiautomática de notificações WhatsApp com status, deduplicação e índice único."""
+    cur = conn.cursor()
+    cur.execute(
+        """
+        CREATE TABLE IF NOT EXISTS whatsapp_notifications (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            reference_type TEXT,
+            reference_id INTEGER,
+            sent_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        );
+        """
+    )
+    add_column_if_missing(cur, "whatsapp_notifications", "status", "TEXT DEFAULT 'enviado'")
+    add_column_if_missing(cur, "whatsapp_notifications", "telefone", "TEXT")
+    add_column_if_missing(cur, "whatsapp_notifications", "cliente_nome", "TEXT")
+    add_column_if_missing(cur, "whatsapp_notifications", "mensagem", "TEXT")
+    add_column_if_missing(cur, "whatsapp_notifications", "enviado_em", "DATETIME")
+
+    cur.execute(
+        """
+        DELETE FROM whatsapp_notifications
+        WHERE id NOT IN (
+            SELECT MIN(id)
+            FROM whatsapp_notifications
+            GROUP BY reference_type, reference_id
+        )
+        """
+    )
+    cur.execute(
+        """
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_wpp_ref
+        ON whatsapp_notifications(reference_type, reference_id)
+        """
+    )
+
+
 MIGRATIONS = [
     (1, _migrate_v1),
     (2, _migrate_v2),
     (3, _migrate_v3),
+    (4, _migrate_v4),
 ]
 
 

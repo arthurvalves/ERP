@@ -86,6 +86,11 @@ if __name__ == "__main__":
     init_db()
     run_autocenter_migrations()
     auto_login_admin()  # Inicia a sessão do admin automaticamente
+    try:
+        from erp_backend.services import notification_service
+        notification_service.generate_pending()
+    except Exception:
+        logger.exception("Falha ao gerar notificações pendentes na inicialização.")
     app = MainWindow()
 
     # A forma mais robusta de maximizar: espera a janela ser "mapeada" na tela

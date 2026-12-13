@@ -145,7 +145,10 @@ class AccountsReceivableView(ctk.CTkFrame):
                     customer_name=details['nome_razao_social'],
                     due_date=due_date_obj,
                     amount=details['amount'],
-                    installment_str=f"{details['installment_number']}/{details['total_installments']}"
+                    installment_str=f"{details['installment_number']}/{details['total_installments']}",
+                    installment_id=installment_id,
                 )
+            except ValueError as e:
+                messagebox.showerror("Erro", str(e))
             except Exception as e:
                 messagebox.showerror("Erro", f"Falha ao tentar abrir o WhatsApp.\n\nDetalhes: {e}")

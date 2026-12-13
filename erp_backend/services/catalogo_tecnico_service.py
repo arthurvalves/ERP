@@ -120,38 +120,95 @@ def get_versao_info(versao_id: int):
     return fetchone(sql, (versao_id,))
 
 
-def buscar_aplicacoes_da_peca(referencia_texto: str) -> list:
+def _extract_part_codes(referencia_texto: str) -> list:
+    """Extrai códigos de peça relevantes de uma string de referência (ex: 'Tecfil PSL55 / Wega WO121')."""
+    import re
+
+    # Remove parênteses informativos como '(NGK)', '(Wega)', '(Filtran)', '(50/50)'
+    cleaned = re.sub(r"\([^)]*\)", " ", referencia_texto)
+    # Divide por ' / ' ou ' | ' ou ',' preservando códigos com barra interna como GI04/7 ou JFC207/3
+    parts = re.split(r"\s+/\s+|\s*\|\s*|,\s*", cleaned)
+    stop_words = {
+        "TECFIL", "WEGA", "NGK", "BOSCH", "DENSO", "OEM", "FILTRAN", "MANN",
+        "FRAM", "MAHLE", "DELPHI", "VELA", "AQUECEDORA", "OU", "COM", "FILTRO",
+        "CABINE", "CARVAO", "ATIVADO", "MOTOR", "ORIGINAL", "SAE", "API", "ACEA",
+        "FORD", "MOTORCRAFT", "50/50", "100%",
+    }
+    codes = []
+    for p in parts:
+        p = p.strip()
+        if not p:
+            continue
+        for tok in re.findall(r"[A-Za-z0-9]+(?:[-/][A-Za-z0-9]+)*", p):
+            up = tok.upper()
+            if up in stop_words:
+                continue
+            # Exige pelo menos 1 letra E 1 dígito (evita '50/50', '100', '2020')
+            if any(ch.isalpha() for ch in tok) and any(ch.isdigit() for ch in tok) and len(tok) >= 4:
+                if tok not in codes:
+                    codes.append(tok)
+    return codes
+
+
+def buscar_aplicacoes_da_peca(referencia_texto: str, categoria: str = None) -> list:
     """
     Dada uma string de referência de mercado (ex: 'PSL55 / WO121'),
-    busca todos os veículos compatíveis usando o primeiro código antes da barra.
+    busca todos os veículos compatíveis no catálogo sem falsos positivos por substring.
+    Quando `categoria` é informada, restringe à mesma categoria e usa correspondência exata
+    da referência padronizada; sem `categoria`, faz correspondência exata de referência ou
+    do código principal completo (delimitado por palavra).
     """
-    if not referencia_texto or referencia_texto.upper() == 'N/A':
+    if not referencia_texto or referencia_texto.strip().upper() in ("N/A", "NÃO ESPECIFICADO OFICIALMENTE"):
         return []
-        
-    codigo = referencia_texto.split('/')[0].strip()
-    if not codigo:
-        return []
-        
-    sql = """
-        SELECT DISTINCT
-            vm.nome AS marca,
-            vmod.nome AS modelo,
-            vv.motorizacao,
-            vv.ano_inicio,
-            vv.ano_fim
-        FROM especificacoes_tecnicas et
-        JOIN veiculos_versoes vv ON et.veiculo_versao_id = vv.id
-        JOIN veiculos_modelos vmod ON vv.modelo_id = vmod.id
-        JOIN veiculos_marcas vm ON vmod.marca_id = vm.id
-        WHERE et.referencia_mercado LIKE ?
-        ORDER BY vm.nome, vmod.nome, vv.motorizacao
-    """
-    
-    rows = fetchall(sql, (f"%{codigo}%",))
-    
+
+    ref_clean = referencia_texto.strip()
+
+    if categoria:
+        sql = """
+            SELECT DISTINCT
+                vm.nome AS marca,
+                vmod.nome AS modelo,
+                vv.motorizacao,
+                vv.ano_inicio,
+                vv.ano_fim
+            FROM especificacoes_tecnicas et
+            JOIN categorias_especificacoes ce ON et.categoria_especificacao_id = ce.id
+            JOIN veiculos_versoes vv ON et.veiculo_versao_id = vv.id
+            JOIN veiculos_modelos vmod ON vv.modelo_id = vmod.id
+            JOIN veiculos_marcas vm ON vmod.marca_id = vm.id
+            WHERE ce.nome = ?
+              AND TRIM(COALESCE(et.referencia_mercado, '')) = ?
+            ORDER BY vm.nome, vmod.nome, vv.motorizacao
+        """
+        rows = fetchall(sql, (categoria, ref_clean))
+    else:
+        # Match exato primeiro; se for código de peça (não óleo/fluido), também aceita mesmo código principal delimitado
+        sql = """
+            SELECT DISTINCT
+                vm.nome AS marca,
+                vmod.nome AS modelo,
+                vv.motorizacao,
+                vv.ano_inicio,
+                vv.ano_fim
+            FROM especificacoes_tecnicas et
+            JOIN veiculos_versoes vv ON et.veiculo_versao_id = vv.id
+            JOIN veiculos_modelos vmod ON vv.modelo_id = vmod.id
+            JOIN veiculos_marcas vm ON vmod.marca_id = vm.id
+            WHERE TRIM(COALESCE(et.referencia_mercado, '')) = ?
+               OR TRIM(COALESCE(et.descricao_tecnica, '')) = ?
+            ORDER BY vm.nome, vmod.nome, vv.motorizacao
+        """
+        rows = fetchall(sql, (ref_clean, ref_clean))
+
     resultados = []
     for row in rows:
-        anos = f"{row['ano_inicio']}-{row['ano_fim'] or ''}"
+        ai, af = row['ano_inicio'], row['ano_fim']
+        if af and af == ai:
+            anos = f"{ai}"
+        elif af:
+            anos = f"{ai}-{af}"
+        else:
+            anos = f"{ai}+"
         resultados.append(f"{row['marca']} {row['modelo']} {row['motorizacao']} ({anos})")
-        
+
     return resultados

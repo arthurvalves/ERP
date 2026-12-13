@@ -2,6 +2,9 @@ from fpdf import FPDF
 import datetime
 import os
 from ..config import COMPANY
+from .os_service import enrich_os_data
+
+_enrich_os_data = enrich_os_data
 
 
 def _count_multicell_lines(pdf: FPDF, width: float, height: float, text: str) -> int:
@@ -14,93 +17,6 @@ def _count_multicell_lines(pdf: FPDF, width: float, height: float, text: str) ->
     except TypeError:
         lines = pdf.multi_cell(width, height, text, split_only=True)
         return max(1, len(lines))
-
-
-def _enrich_os_data(os_data: dict, items: list) -> dict:
-    """Complementa os_data com cliente, telefone, KM, técnico e garantia a partir do banco se ausentes."""
-    enriched = dict(os_data or {})
-    os_id = enriched.get("id")
-
-    # Tenta extrair técnico diretamente dos itens em memória
-    if not enriched.get("tecnico"):
-        techs = sorted({
-            str(it.get("technician_name") or "").strip()
-            for it in (items or [])
-            if str(it.get("technician_name") or "").strip()
-        })
-        if techs:
-            enriched["tecnico"] = ", ".join(techs)
-
-    if os_id:
-        try:
-            from ..utils.db import get_connection
-            conn = get_connection()
-            cur = conn.cursor()
-            try:
-                row = cur.execute(
-                    """
-                    SELECT so.km_entrada, so.data_abertura, so.data_fechamento,
-                           c.nome AS cliente_nome, c.telefone AS cliente_telefone,
-                           v.plate AS vehicle_plate, v.brand AS vehicle_brand,
-                           v.model AS vehicle_model, v.current_km AS vehicle_km
-                    FROM service_orders so
-                    LEFT JOIN customers c ON so.customer_id = c.id
-                    LEFT JOIN vehicles v ON so.vehicle_id = v.id
-                    WHERE so.id = ?
-                    """,
-                    (os_id,),
-                ).fetchone()
-                if row:
-                    if not enriched.get("cliente_nome") and row["cliente_nome"]:
-                        enriched["cliente_nome"] = row["cliente_nome"]
-                    if not enriched.get("cliente_telefone") and row["cliente_telefone"]:
-                        enriched["cliente_telefone"] = row["cliente_telefone"]
-                    if not enriched.get("placa") and row["vehicle_plate"]:
-                        enriched["placa"] = row["vehicle_plate"]
-                    if not enriched.get("veiculo") and (row["vehicle_brand"] or row["vehicle_model"]):
-                        enriched["veiculo"] = f"{row['vehicle_brand'] or ''} {row['vehicle_model'] or ''}".strip()
-                    if enriched.get("km") is None:
-                        km_val = row["km_entrada"] if row["km_entrada"] is not None else row["vehicle_km"]
-                        if km_val is not None:
-                            enriched["km"] = km_val
-                    if not enriched.get("data_fechamento") and row["data_fechamento"]:
-                        enriched["data_fechamento"] = row["data_fechamento"]
-
-                if not enriched.get("tecnico"):
-                    trows = cur.execute(
-                        """
-                        SELECT DISTINCT u.username
-                        FROM service_order_items i
-                        JOIN users u ON i.technician_id = u.id
-                        WHERE i.service_order_id = ?
-                        """,
-                        (os_id,),
-                    ).fetchall()
-                    techs = [r["username"] for r in trows if r["username"]]
-                    if techs:
-                        enriched["tecnico"] = ", ".join(techs)
-
-                if enriched.get("garantia_dias") is None:
-                    grow = cur.execute(
-                        """
-                        SELECT MAX(COALESCE(p.dias_garantia, 0)) AS max_garantia
-                        FROM service_order_items i
-                        JOIN products p ON i.product_id = p.id
-                        WHERE i.service_order_id = ?
-                        """,
-                        (os_id,),
-                    ).fetchone()
-                    if grow and grow["max_garantia"] and int(grow["max_garantia"]) > 0:
-                        enriched["garantia_dias"] = int(grow["max_garantia"])
-            finally:
-                conn.close()
-        except Exception:
-            pass
-
-    if enriched.get("garantia_dias") is None:
-        enriched["garantia_dias"] = int(COMPANY.get("garantia_padrao_dias", 90))
-
-    return enriched
 
 
 def generate_os_pdf(filepath: str, os_data: dict, items: list):

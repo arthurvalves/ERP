@@ -6,7 +6,7 @@ import logging
 logger = logging.getLogger(__name__)
 
 from erp_backend.utils.db import get_connection
-from erp_backend.services import maintenance_service
+from erp_backend.services import notification_service
 from erp_frontend import theme
 from erp_frontend.components import ui
 from erp_frontend.components.table import TableComponent
@@ -386,33 +386,26 @@ class DashboardView(ctk.CTkFrame):
                 if self._pay_empty.winfo_manager() != "pack":
                     self._pay_empty.pack(fill="both", expand=True)
 
-            # Central de Notificações
-            cur.execute(
-                "SELECT COUNT(*) AS cnt FROM accounts_receivable "
-                "WHERE status = 'pending' AND due_date <= date('now', 'localtime', '+7 days')"
-            )
-            parcelas_count = cur.fetchone()["cnt"] or 0
-
+            # Central de Notificações (fila semiautomática)
             try:
-                manut_alerts = maintenance_service.get_maintenance_alerts()
-                manut_count = sum(
-                    1
-                    for a in manut_alerts
-                    if ((a["current_km"] or 0) - (a["km_at_last_change"] or 0)) >= a["interval_km"]
-                )
+                counts = notification_service.count_pending_by_type()
+                total_notifs = counts["total"]
+                parcelas_count = counts["receivable"]
+                manut_count = counts["maintenance"]
             except Exception as e:
-                logger.exception("Erro ao obter alertas de manutenção: %s", e)
-                manut_count = 0
+                logger.exception("Erro ao consultar notificações pendentes: %s", e)
+                total_notifs = parcelas_count = manut_count = 0
 
-            total_notifs = parcelas_count + manut_count
             if total_notifs > 0:
                 parts = []
                 if parcelas_count > 0:
-                    parts.append(f"{parcelas_count} parcela(s) vencendo em até 7 dias")
+                    parts.append(f"{parcelas_count} parcela(s)")
                 if manut_count > 0:
-                    parts.append(f"{manut_count} revisão(ões) pendente(s)")
+                    parts.append(f"{manut_count} revisão(ões)")
+                detail = f" ({' · '.join(parts)})" if parts else ""
                 self.lbl_notif_summary.configure(
-                    text=" · ".join(parts), text_color=theme.PRIMARY
+                    text=f"{total_notifs} mensagem(ns) pendente(s) de envio{detail}",
+                    text_color=theme.PRIMARY,
                 )
             else:
                 self.lbl_notif_summary.configure(

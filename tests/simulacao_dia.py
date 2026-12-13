@@ -114,6 +114,7 @@ def install_monkeypatches():
     mb.askyesno = _wrap_mb("yesno", True)
     mb.askokcancel = _wrap_mb("okcancel", True)
     fd.askopenfilename = lambda **kw: FILEDIALOG_PATH
+    fd.asksaveasfilename = lambda **kw: str(TESTS_DIR / "os_sim_teste.pdf")
 
     class _MockInputDialog:
         def __init__(self, text="", title="", **kw):
@@ -238,7 +239,7 @@ def run_simulation(width: int, height: int, screenshots_dir: Path, results_json:
     from erp_frontend.modals.checklist_modal import ChecklistModal
     from erp_frontend.os_post_action_modal import OSPostActionModal
     from erp_frontend.modals.notification_center_modal import NotificationCenterModal
-    from erp_backend.services import cash_service, maintenance_service, quote_service, vehicle_service
+    from erp_backend.services import cash_service, maintenance_service, notification_service, quote_service, vehicle_service
 
     # Auto-login admin (mesmo fluxo do start.py)
     admin = fetchone("SELECT * FROM users WHERE username = 'admin'")
@@ -795,8 +796,9 @@ def run_simulation(width: int, height: int, screenshots_dir: Path, results_json:
             )
         ]
         pam = OSPostActionModal(v, os_data_full, os_items_rows)
-        pump(app, 180)
+        pump(app, 60 if no_shots else 180)
         shots.append(snap("08_os_post_action", modal=pam))
+        DIALOG_INPUT_QUEUE.append("82999123456")
         pam.send_whatsapp()
         pam.print_80mm()
         pam.generate_pdf()
@@ -1098,15 +1100,52 @@ def run_simulation(width: int, height: int, screenshots_dir: Path, results_json:
         alerts = maintenance_service.get_maintenance_alerts()
         assert len(alerts) >= 1, "Alerta de manutenção preventiva não foi disparado"
 
+        # Gera fila pendente e valida criação para o veículo OHH-3751
+        created_1 = notification_service.generate_pending()
+        assert created_1 >= 1, f"generate_pending() deveria gerar >= 1 notificação, retornou {created_1}"
+        pend_veh = db_one(
+            "SELECT * FROM whatsapp_notifications "
+            "WHERE reference_type LIKE 'maintenance%' AND reference_id = ? AND status = 'pendente'",
+            (ctx["vehicle_id"],),
+        )
+        assert pend_veh is not None, "Nenhuma notificação pendente gerada para o veículo OHH-3751"
+
         mv, _ = timed_show(MaintenanceAlertsView, "alerts")
         shots.append(snap("13_alertas_manutencao"))
 
         ncm = NotificationCenterModal(app)
-        pump(app, 220)
+        pump(app, 60 if no_shots else 220)
+        ncm.tabview.set("🔧  Revisões Pendentes")
+        pump(app, 40 if no_shots else 120)
         shots.append(snap("13_central_notificacoes", modal=ncm))
+
+        manut_rows = ncm.tbl_manut.get_children()
+        assert manut_rows, "Central de Notificações sem revisões pendentes na aba"
+        first_nid = manut_rows[0]
+        wpp_before = len(MOCK_LOG["whatsapp"])
+        ncm.tbl_manut.selection_set(first_nid)
+        ncm._send_manut_whatsapp()
+        pump(app, 60 if no_shots else 150)
+
+        assert len(MOCK_LOG["whatsapp"]) == wpp_before + 1, (
+            f"MOCK_LOG['whatsapp'] deveria crescer +1 (antes={wpp_before}, depois={len(MOCK_LOG['whatsapp'])})"
+        )
+        updated_notif = db_one("SELECT status, enviado_em FROM whatsapp_notifications WHERE id = ?", (int(first_nid),))
+        assert updated_notif and updated_notif["status"] == "enviado", (
+            f"Status da notificação #{first_nid} esperado 'enviado', veio {dict(updated_notif) if updated_notif else None}"
+        )
+
+        # Segunda chamada a generate_pending() não deve duplicar
+        created_2 = notification_service.generate_pending()
+        assert created_2 == 0, f"Segunda chamada generate_pending() deveria retornar 0, retornou {created_2}"
+
         ncm._close()
-        pump(app, 150)
-        return f"{len(alerts)} alerta(s) de revisão disparado(s) e Central de Notificações verificada.", shots
+        pump(app, 40 if no_shots else 150)
+        return (
+            f"{len(alerts)} alerta(s) disparado(s), generate_pending={created_1}, "
+            f"envio via Central OK (status='enviado'), 2ª geração={created_2} (sem duplicar).",
+            shots,
+        )
 
     run_step(13, "Alertas de Manutenção e Central de Notificações", step_13)
 

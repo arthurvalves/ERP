@@ -1,7 +1,7 @@
 import customtkinter as ctk
 from tkinter import messagebox
 from erp_frontend.components.table import TableComponent
-from erp_backend.services import maintenance_service, whatsapp_service
+from erp_backend.services import maintenance_service, notification_service, whatsapp_service
 from erp_frontend import theme
 
 class MaintenanceAlertsView(ctk.CTkFrame):
@@ -90,5 +90,22 @@ class MaintenanceAlertsView(ctk.CTkFrame):
                     vehicle_model=alert_data['model'],
                     alert_type=alert_data['alert_type']
                 )
+                km_last = alert_data.get('km_at_last_change') or 0
+                phone_norm = whatsapp_service.normalize_phone(alert_data['customer_phone'])
+                msg = whatsapp_service.build_maintenance_message(
+                    alert_data['customer_name'],
+                    alert_data['plate'],
+                    alert_data['model'],
+                    alert_data['alert_type'],
+                )
+                notification_service.mark_sent_by_ref(
+                    f"maintenance_{km_last}",
+                    vehicle_id,
+                    telefone=phone_norm,
+                    mensagem=msg,
+                    cliente_nome=alert_data['customer_name'],
+                )
+            except ValueError as e:
+                messagebox.showerror("Erro", str(e))
             except Exception as e:
                 messagebox.showerror("Erro", f"Falha ao tentar abrir o WhatsApp.\n\nDetalhes: {e}")

@@ -3,7 +3,7 @@ from tkinter import messagebox, simpledialog, ttk, Menu
 from erp_frontend.components.table import TableComponent
 from erp_backend.utils.db import get_connection
 from erp_backend.services.sales_service import create_sale, add_sale_item
-from erp_backend.services import vehicle_service, customer_service, user_service
+from erp_backend.services import vehicle_service, customer_service, user_service, os_service
 from erp_frontend.modals.customer_search_modal import CustomerSearchModal
 from erp_frontend.modals.vehicle_modal import VehicleModal
 from erp_frontend import theme
@@ -23,6 +23,7 @@ class OSModal(ctk.CTkToplevel):
         self.items = []
         self.customer_id = None
         self.vehicle_id = None
+        self._read_only = False
         self.technicians = user_service.get_technicians()
 
         self.setup_ui()
@@ -59,6 +60,23 @@ class OSModal(ctk.CTkToplevel):
             text_color=theme.PRIMARY,
         )
         self.lbl_warranty.pack(padx=theme.SP_3, pady=6)
+
+        # Banner de OS Faturada (somente leitura)
+        self.f_readonly_banner = ctk.CTkFrame(
+            self.frame,
+            fg_color=theme.CARD_ALT,
+            border_color=theme.BORDER_SUBTLE,
+            border_width=1,
+            corner_radius=theme.RADIUS,
+            height=34,
+        )
+        self.lbl_readonly = ctk.CTkLabel(
+            self.f_readonly_banner,
+            text="🔒 OS faturada — somente leitura",
+            font=theme.font_bold(12),
+            text_color=theme.TEXT_MUTED,
+        )
+        self.lbl_readonly.pack(padx=theme.SP_3, pady=6)
 
         # Container principal de 2 colunas
         self.body_frame = ctk.CTkFrame(self.frame, fg_color="transparent", corner_radius=0)
@@ -233,7 +251,7 @@ class OSModal(ctk.CTkToplevel):
             self.cb_technician.set(technician_names[0])
         self.cb_technician.pack(side="left", padx=(0, theme.SP_2))
 
-        btn_add = ctk.CTkButton(
+        self.btn_add = ctk.CTkButton(
             f_add_row,
             text="Inserir",
             command=self.add_item,
@@ -241,9 +259,9 @@ class OSModal(ctk.CTkToplevel):
             width=88,
             **theme.btn_primary(),
         )
-        btn_add.pack(side="left", padx=(0, theme.SP_2))
+        self.btn_add.pack(side="left", padx=(0, theme.SP_2))
 
-        btn_catalogo = ctk.CTkButton(
+        self.btn_catalogo = ctk.CTkButton(
             f_add_row,
             text="Catálogo",
             height=40,
@@ -251,7 +269,7 @@ class OSModal(ctk.CTkToplevel):
             command=self.open_catalogo,
             **theme.btn_secondary(),
         )
-        btn_catalogo.pack(side="left")
+        self.btn_catalogo.pack(side="left")
 
         # Card arredondado com a tabela de itens
         items_card = ui.Card(self.col_left)
@@ -305,7 +323,7 @@ class OSModal(ctk.CTkToplevel):
         )
         self.cb_status = ctk.CTkOptionMenu(
             f_right_scroll,
-            values=["Aberta", "Em Andamento", "Aguardando Peça", "Concluída", "Faturada", "Cancelada"],
+            values=list(os_service.ALLOWED_MANUAL_STATUSES),
             height=40,
             corner_radius=theme.RADIUS,
             fg_color=theme.CARD_ALT,
@@ -400,32 +418,32 @@ class OSModal(ctk.CTkToplevel):
         self.lbl_tot_geral.pack(anchor="e", padx=theme.SP_4, pady=(theme.SP_2, theme.SP_3))
 
         # Botões de ação em largura total (pílula)
-        btn_save = ctk.CTkButton(
+        self.btn_save = ctk.CTkButton(
             f_right_scroll,
             text="Salvar O.S.",
             height=42,
             command=self.save,
             **theme.btn_primary(),
         )
-        btn_save.pack(fill="x", padx=theme.SP_2, pady=(0, theme.SP_2))
+        self.btn_save.pack(fill="x", padx=theme.SP_2, pady=(0, theme.SP_2))
 
-        btn_actions = ctk.CTkButton(
+        self.btn_actions = ctk.CTkButton(
             f_right_scroll,
             text="Ações avançadas",
             height=42,
             command=self.open_post_action,
             **theme.btn_secondary(),
         )
-        btn_actions.pack(fill="x", padx=theme.SP_2, pady=(0, theme.SP_2))
+        self.btn_actions.pack(fill="x", padx=theme.SP_2, pady=(0, theme.SP_2))
 
-        btn_faturar = ctk.CTkButton(
+        self.btn_faturar = ctk.CTkButton(
             f_right_scroll,
             text="Faturar O.S.",
             height=42,
             command=self.faturar,
             **theme.btn_success(),
         )
-        btn_faturar.pack(fill="x", padx=theme.SP_2, pady=(0, theme.SP_2))
+        self.btn_faturar.pack(fill="x", padx=theme.SP_2, pady=(0, theme.SP_2))
 
     def load_data(self):
         if not self.os_id:
@@ -478,6 +496,37 @@ class OSModal(ctk.CTkToplevel):
             })
         conn.close()
         self.refresh_items()
+        if os_data and os_data.get('status') == 'Faturada':
+            self._apply_read_only_mode()
+
+    def _apply_read_only_mode(self):
+        self._read_only = True
+        self.f_readonly_banner.pack(fill="x", pady=(0, theme.SP_3), before=self.body_frame)
+        widgets_to_disable = (
+            self.ent_placa,
+            self.txt_desc,
+            self.ent_obd2,
+            self.ent_schedule_date,
+            self.ent_schedule_time,
+            self.ent_km,
+            self.ent_code,
+            self.ent_qtd,
+            self.cb_technician,
+            self.cb_status,
+            self.cb_pay_method,
+            self.btn_add,
+            self.btn_catalogo,
+            self.btn_commission,
+            self.btn_edit_vehicle,
+            self.btn_save,
+            self.btn_faturar,
+        )
+        for widget in widgets_to_disable:
+            try:
+                widget.configure(state="disabled")
+            except Exception:
+                pass
+        self.table.unbind("<Delete>")
 
     def search_vehicle_by_plate(self, event=None):
         plate = self.ent_placa.get().strip().upper()
@@ -648,6 +697,8 @@ class OSModal(ctk.CTkToplevel):
         self.refresh_items()
 
     def remove_item(self, event=None):
+        if self._read_only:
+            return
         selected = self.table.selection()
         if not selected: return
         idx = int(selected[0])
@@ -682,6 +733,10 @@ class OSModal(ctk.CTkToplevel):
 
     def save(self) -> bool:
         status = self.cb_status.get()
+        if status == "Faturada":
+            ui_effects.show_toast(self, "O status Faturada só é definido pelo faturamento.", "warning")
+            return False
+
         desc = self.txt_desc.get("1.0", "end-1c").strip()
         current_km = self.ent_km.get().strip()
         schedule_datetime_str = None
@@ -707,9 +762,17 @@ class OSModal(ctk.CTkToplevel):
                 ui_effects.show_toast(self, "Data/hora inválida. Use DD/MM/AAAA e HH:MM.", "error")
                 return False
 
+        prev_status = None
         conn = get_connection()
         cur = conn.cursor()
+        saved_ok = False
         try:
+            if self.os_id:
+                os_service.assert_os_editable(self.os_id, conn=conn)
+                row_prev = cur.execute("SELECT status FROM service_orders WHERE id = ?", (self.os_id,)).fetchone()
+                if row_prev:
+                    prev_status = row_prev[0]
+
             km_val = int(current_km) if current_km.isdigit() else None
             if km_val is not None:
                 cur.execute("UPDATE vehicles SET current_km = ? WHERE id = ?", (km_val, self.vehicle_id))
@@ -733,9 +796,11 @@ class OSModal(ctk.CTkToplevel):
                 cur.execute("INSERT INTO service_order_items (service_order_id, product_id, tipo, quantidade, preco_unitario, desconto_item, technician_id) VALUES (?, ?, ?, ?, ?, ?, ?)",
                             (self.os_id, item['product_id'], item['tipo'], item['quantidade'], item['preco_unitario'], item.get('desconto_item', 0.0), item.get('technician_id')))
             conn.commit()
-            if self.on_save: self.on_save()
-            ui_effects.show_toast(self.master, "OS salva com sucesso!", "success")
-            return True
+            saved_ok = True
+        except ValueError as ve:
+            conn.rollback()
+            ui_effects.show_toast(self, str(ve), "warning")
+            return False
         except Exception as e:
             conn.rollback()
             ui_effects.show_toast(self, f"Erro ao salvar: {str(e)}", "error")
@@ -743,8 +808,50 @@ class OSModal(ctk.CTkToplevel):
         finally:
             conn.close()
 
+        if saved_ok:
+            if self.on_save:
+                self.on_save()
+            ui_effects.show_toast(self.master, "OS salva com sucesso!", "success")
+            if status == "Concluída" and prev_status != "Concluída":
+                self._prompt_vehicle_ready_whatsapp()
+            return True
+        return False
+
+    def _prompt_vehicle_ready_whatsapp(self):
+        from tkinter import messagebox
+        from erp_backend.services import notification_service, whatsapp_service
+
+        if not self.os_id or notification_service.was_sent("os_ready", self.os_id):
+            return
+        if not messagebox.askyesno("Veículo Pronto", "Avisar o cliente no WhatsApp que o veículo está pronto?"):
+            return
+
+        customer = customer_service.get_customer_by_id(self.customer_id)
+        vehicle = vehicle_service.get_vehicle_by_id(self.vehicle_id)
+        if not customer or not customer.telefone:
+            ui_effects.show_toast(self.master, "Telefone inválido", "warning")
+            return
+        try:
+            whatsapp_service.send_vehicle_ready_whatsapp(
+                telefone=customer.telefone,
+                customer_name=customer.nome_razao_social,
+                vehicle_model=(vehicle.model if vehicle else ""),
+                vehicle_plate=(vehicle.plate if vehicle else ""),
+                os_id=self.os_id,
+            )
+            ui_effects.show_toast(self.master, "WhatsApp aberto para avisar cliente!", "success")
+        except ValueError as e:
+            ui_effects.show_toast(self.master, str(e), "warning")
+        except Exception as e:
+            ui_effects.show_toast(self.master, f"Não foi possível abrir o WhatsApp: {e}", "warning")
+
     def open_post_action(self):
-        if not self.save(): return
+        is_faturada = self._read_only or (
+            self.os_id is not None and os_service.get_os_status(self.os_id) == "Faturada"
+        )
+        if not is_faturada:
+            if not self.save():
+                return
 
         vehicle = vehicle_service.get_vehicle_by_id(self.vehicle_id)
         placa = vehicle.plate if vehicle else "N/A"
@@ -754,7 +861,7 @@ class OSModal(ctk.CTkToplevel):
             'id': self.os_id,
             'placa': placa,
             'veiculo': veiculo_str,
-            'status': self.cb_status.get(),
+            'status': "Faturada" if is_faturada else self.cb_status.get(),
             'descricao_problema': self.txt_desc.get("1.0", "end-1c").strip(),
             'total_pecas': sum((i['quantidade'] * i['preco_unitario']) - i.get('desconto_item', 0.0) for i in self.items if i['tipo'] == 'peca'),
             'total_servicos': sum((i['quantidade'] * i['preco_unitario']) - i.get('desconto_item', 0.0) for i in self.items if i['tipo'] == 'servico')
@@ -773,6 +880,13 @@ class OSModal(ctk.CTkToplevel):
             self._faturando = False
 
     def _faturar(self):
+        if self.os_id:
+            try:
+                os_service.assert_os_editable(self.os_id)
+            except ValueError as ve:
+                ui_effects.show_toast(self, str(ve), "warning")
+                return
+
         if self.cb_status.get() == "Faturada":
             ui_effects.show_toast(self, "Esta OS já foi faturada.", "warning")
             return
@@ -808,6 +922,7 @@ class OSModal(ctk.CTkToplevel):
 
         try:
             with transaction() as conn:
+                os_service.assert_os_editable(self.os_id, conn=conn)
                 sale_id = create_sale(self.customer_id, t_geral, 0.0, payment_method, installments, conn=conn)
                 
                 # Insere os itens da OS na Venda (o que vai acionar a nossa verificação de stock)

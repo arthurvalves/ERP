@@ -1,7 +1,13 @@
 import json
 import os
 import datetime
+import unicodedata
 from ..config import COMPANY
+from .os_service import enrich_os_data
+
+
+def _ascii_safe(text: str) -> str:
+    return unicodedata.normalize("NFKD", str(text or "")).encode("ascii", "ignore").decode("ascii")
 
 CONFIG_FILE = "printer_config.json"
 
@@ -39,7 +45,16 @@ def format_line(left: str, right: str, width: int = 40) -> str:
 
 def generate_os_receipt_text(os_id: int, os_data: dict, items: list) -> str:
     now = datetime.datetime.now().strftime("%d/%m/%Y %H:%M")
-    
+    enriched = enrich_os_data({**(os_data or {}), "id": os_id or (os_data or {}).get("id")}, items)
+
+    placa = _ascii_safe(enriched.get("placa", ""))[:10]
+    status = _ascii_safe(enriched.get("status", ""))[:10]
+    veiculo = _ascii_safe(enriched.get("veiculo", ""))[:30]
+    cliente = _ascii_safe(enriched.get("cliente_nome", "") or "NAO INFORMADO")[:31]
+    km_raw = enriched.get("km")
+    km_str = _ascii_safe(str(km_raw))[:35] if km_raw not in (None, "") else "NAO INFORMADO"
+    tecnico = _ascii_safe(enriched.get("tecnico", "") or "NAO INFORMADO")[:31]
+
     lines = []
     lines.append(COMPANY["nome"].center(40))
     lines.append(COMPANY["cnpj"].center(40))
@@ -48,8 +63,11 @@ def generate_os_receipt_text(os_id: int, os_data: dict, items: list) -> str:
     lines.append("ORDEM DE SERVICO".center(40))
     lines.append("-" * 40)
     lines.append(format_line(f"OS NUM: {os_id:05d}", now))
-    lines.append(format_line(f"PLACA: {os_data.get('placa','')[:10]}", f"STATUS: {os_data.get('status','')[:10]}"))
-    lines.append(f"VEICULO: {os_data.get('veiculo','')[:30]}")
+    lines.append(format_line(f"PLACA: {placa}", f"STATUS: {status}"))
+    lines.append(f"VEICULO: {veiculo}")
+    lines.append(f"CLIENTE: {cliente}")
+    lines.append(f"KM: {km_str}")
+    lines.append(f"TECNICO: {tecnico}")
     lines.append("-" * 40)
     lines.append(format_line("QTD  DESCRICAO", "SUBTOTAL"))
     lines.append("-" * 40)
