@@ -512,13 +512,15 @@ def run_fluxo(width: int, height: int, results_json: Path):
         pump(app)
         pam.generate_pdf()
         pam.print_80mm()
-        DIALOG_INPUT_QUEUE.append("82999123456")
         pam.send_whatsapp()
         pam._close()
         pump(app)
 
         assert TEST_PDF.exists() and TEST_PDF.stat().st_size > 0, "PDF da OS não foi gerado ou está vazio"
         assert len(MOCK_LOG["whatsapp"]) == wpp_before + 1, "WhatsApp pós-ação não disparou"
+        assert MOCK_LOG["whatsapp"][-1]["phone"] == "5582999123456", (
+            f"Telefone automático incorreto: {MOCK_LOG['whatsapp'][-1]['phone']}"
+        )
         assert len(MOCK_LOG["print_raw"]) == pr_before + 1, "Impressão 80mm não executou"
 
         cupom_txt = MOCK_LOG["print_raw"][-1]["text"]

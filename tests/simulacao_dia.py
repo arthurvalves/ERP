@@ -798,7 +798,6 @@ def run_simulation(width: int, height: int, screenshots_dir: Path, results_json:
         pam = OSPostActionModal(v, os_data_full, os_items_rows)
         pump(app, 60 if no_shots else 180)
         shots.append(snap("08_os_post_action", modal=pam))
-        DIALOG_INPUT_QUEUE.append("82999123456")
         pam.send_whatsapp()
         pam.print_80mm()
         pam.generate_pdf()

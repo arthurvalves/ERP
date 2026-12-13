@@ -27,8 +27,7 @@ class ServiceModal(ctk.CTkToplevel):
         self.after(10, self._show_window)
         
     def _show_window(self):
-        ui_effects.center_window(self, *theme.get_responsive_modal_size(self, "XL"))
-        ui_effects.fade_in(self)
+        ui_effects.show_modal(self, *theme.get_responsive_modal_size(self, "SM"))
 
     def _close(self):
         ui_effects.fade_out_and_destroy(self)

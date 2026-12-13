@@ -22,7 +22,10 @@ class QuotesView(ctk.CTkFrame):
         btn_new.pack(side="left", padx=(0, theme.SP_3))
 
         btn_convert = ctk.CTkButton(header.actions_frame, text="Converter em OS", command=self.convert_to_os, height=38, **theme.btn_success())
-        btn_convert.pack(side="left")
+        btn_convert.pack(side="left", padx=(0, theme.SP_3))
+
+        btn_wpp = ctk.CTkButton(header.actions_frame, text="📲 Enviar WhatsApp", command=self.send_whatsapp_selected, height=38, **theme.btn_secondary())
+        btn_wpp.pack(side="left")
 
         card = ui.Card(self)
         card.pack(fill="both", expand=True, padx=theme.SP_6, pady=(0, theme.SP_3))
@@ -92,3 +95,37 @@ class QuotesView(ctk.CTkFrame):
         if os_id:
             messagebox.showinfo("Sucesso", f"Orçamento convertido com sucesso!\n\nNova Ordem de Serviço #{os_id} foi criada.")
             self.load_data()
+
+    def send_whatsapp_selected(self):
+        from erp_frontend.components import ui_effects
+        from erp_backend.services import whatsapp_service
+
+        selected = self.table.selection()
+        if not selected:
+            ui_effects.show_toast(self, "Selecione um orçamento na tabela.", "warning")
+            return
+        quote_id = int(selected[0])
+        try:
+            pdf_path = whatsapp_service.send_quote_whatsapp(quote_id, copy_pdf=True)
+        except ValueError:
+            dialog = ctk.CTkInputDialog(
+                text="Cliente sem telefone válido cadastrado.\nDigite o WhatsApp (com DDD):",
+                title="Enviar Orçamento via WhatsApp",
+            )
+            tel = dialog.get_input()
+            if not tel:
+                return
+            try:
+                pdf_path = whatsapp_service.send_quote_whatsapp(quote_id, telefone=tel, copy_pdf=True)
+            except ValueError as e:
+                ui_effects.show_toast(self, str(e), "warning")
+                return
+
+        if pdf_path:
+            ui_effects.show_toast(
+                self,
+                "Enviando Orçamento + PDF no WhatsApp... aguarde 5s sem mudar de janela.",
+                "success",
+            )
+        else:
+            ui_effects.show_toast(self, "Orçamento aberto no WhatsApp.", "success")

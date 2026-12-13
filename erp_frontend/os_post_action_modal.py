@@ -2,7 +2,8 @@ import customtkinter as ctk
 from tkinter import filedialog
 import os
 from erp_backend.services.pdf_service import generate_os_pdf
-from erp_backend.services.whatsapp_service import send_os_whatsapp
+from erp_backend.services.os_service import enrich_os_data
+from erp_backend.services.whatsapp_service import normalize_phone, send_os_whatsapp
 from erp_backend.services.printer_service import get_default_printer, generate_os_receipt_text, save_receipt_pdf
 from erp_frontend import theme
 from erp_frontend.components import ui_effects
@@ -66,10 +67,36 @@ class OSPostActionModal(ctk.CTkToplevel):
             except Exception: pass
 
     def send_whatsapp(self):
-        dialog = ctk.CTkInputDialog(text="Digite o número do WhatsApp do cliente (com DDD):", title="Enviar WhatsApp")
-        telefone = dialog.get_input()
+        enriched = enrich_os_data(self.os_data, self.items)
+        telefone = enriched.get("cliente_telefone") or ""
+        cliente_nome = enriched.get("cliente_nome") or "cliente"
+
+        if not normalize_phone(telefone):
+            dialog = ctk.CTkInputDialog(
+                text=f"Cliente '{cliente_nome}' sem telefone válido.\nDigite o WhatsApp (com DDD):",
+                title="Enviar WhatsApp",
+            )
+            telefone = dialog.get_input()
+
         if telefone:
-            send_os_whatsapp(telefone, self.os_data.get('id', 0))
+            try:
+                pdf_path = send_os_whatsapp(
+                    telefone,
+                    self.os_data.get('id', 0),
+                    os_data=enriched,
+                    items=self.items,
+                    copy_pdf=True,
+                )
+                if pdf_path:
+                    ui_effects.show_toast(
+                        self,
+                        f"Enviando OS + PDF para {cliente_nome} no WhatsApp... aguarde 5s sem mudar de janela.",
+                        "success",
+                    )
+                else:
+                    ui_effects.show_toast(self, f"WhatsApp aberto para {cliente_nome}.", "success")
+            except ValueError as e:
+                ui_effects.show_toast(self, str(e), "warning")
 
     def print_80mm(self):
         printer_name = get_default_printer()

@@ -284,24 +284,35 @@ MODAL_SIZE_XL = (1500, 850)  # Deprecated, use get_responsive_modal_size
 
 def get_responsive_modal_size(window, size_type="XL"):
     """
-    Retorna (width, height) baseando-se na resolução atual da tela,
-    evitando que modais XL sejam cortados em monitores 1366x768.
+    Retorna (width, height) em pixels lógicos (compatíveis com CTkToplevel.geometry)
+    considerando a resolução física e a escala DPI do Windows, evitando que modais
+    ultrapassem as bordas da tela em 1366x768 ou em Full HD com escala 125%/150%.
     """
-    screen_w = window.winfo_screenwidth()
-    screen_h = window.winfo_screenheight()
+    try:
+        scale = float(ctk.ScalingTracker.get_window_scaling(window))
+        if scale <= 0:
+            scale = 1.0
+    except Exception:
+        scale = 1.0
 
-    margin_w = min(100, int(screen_w * 0.1))
-    margin_h = min(100, int(screen_h * 0.15))
+    logical_w = int(window.winfo_screenwidth() / scale)
+    logical_h = int(window.winfo_screenheight() / scale)
+
+    margin_w = min(100, int(logical_w * 0.08))
+    margin_h = min(110, int(logical_h * 0.12))
+
+    max_w = max(420, logical_w - margin_w)
+    max_h = max(360, logical_h - margin_h)
 
     if size_type == "SM":
-        return (500, 450)
+        return (min(520, max_w), min(480, max_h))
     elif size_type == "MD":
-        return (min(750, screen_w - margin_w), min(600, screen_h - margin_h))
+        return (min(760, max_w), min(600, max_h))
     elif size_type == "LG":
-        return (min(1000, screen_w - margin_w), min(700, screen_h - margin_h))
+        return (min(1000, max_w), min(700, max_h))
     elif size_type == "XL":
-        return (min(1500, screen_w - margin_w), min(850, screen_h - margin_h))
-    return (750, 600)
+        return (min(1360, max_w), min(820, max_h))
+    return (min(760, max_w), min(600, max_h))
 
 
 # --- Defaults globais do CustomTkinter (5.2.2) -----------------------------

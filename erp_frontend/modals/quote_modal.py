@@ -102,6 +102,9 @@ class QuoteModal(ctk.CTkToplevel):
 
         btn_salvar = ctk.CTkButton(f_footer, text="✅ SALVAR ORÇAMENTO", height=45, command=self.save, **theme.btn_primary(font=theme.font_bold(16)))
         btn_salvar.pack(side="right", padx=10)
+
+        btn_wpp = ctk.CTkButton(f_footer, text="📲 WHATSAPP", height=45, command=self.send_whatsapp, **theme.btn_success())
+        btn_wpp.pack(side="right", padx=6)
         
         btn_cancel = ctk.CTkButton(f_footer, text="CANCELAR", height=45, command=self.close, **theme.btn_secondary())
         btn_cancel.pack(side="right", padx=10)
@@ -265,6 +268,38 @@ class QuoteModal(ctk.CTkToplevel):
             self.close()
         except Exception as e:
             ui_effects.show_toast(self, f"Erro ao salvar: {e}", "error")
+
+    def send_whatsapp(self):
+        from erp_frontend.components import ui_effects
+        from erp_backend.services import whatsapp_service
+
+        if not self.quote_id:
+            ui_effects.show_toast(self, "Salve o orçamento primeiro antes de enviar no WhatsApp.", "warning")
+            return
+        try:
+            pdf_path = whatsapp_service.send_quote_whatsapp(self.quote_id, copy_pdf=True)
+        except ValueError:
+            dialog = ctk.CTkInputDialog(
+                text="Cliente sem telefone válido cadastrado.\nDigite o WhatsApp (com DDD):",
+                title="Enviar Orçamento via WhatsApp",
+            )
+            tel = dialog.get_input()
+            if not tel:
+                return
+            try:
+                pdf_path = whatsapp_service.send_quote_whatsapp(self.quote_id, telefone=tel, copy_pdf=True)
+            except ValueError as e:
+                ui_effects.show_toast(self, str(e), "warning")
+                return
+
+        if pdf_path:
+            ui_effects.show_toast(
+                self,
+                "Enviando Orçamento + PDF no WhatsApp... aguarde 5s sem mudar de janela.",
+                "success",
+            )
+        else:
+            ui_effects.show_toast(self, "Orçamento aberto no WhatsApp.", "success")
 
     def _format_plate(self, event=None):
         if event and event.keysym in ('BackSpace', 'Delete', 'Left', 'Right'): return

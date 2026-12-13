@@ -27,16 +27,58 @@ def _apply_windows_rounded_corners(window):
         pass
 
 
+def _get_window_scaling(window) -> float:
+    """Retorna o fator de escala de janela do CustomTkinter (ex: 1.0, 1.25, 1.5)."""
+    try:
+        scale = float(ctk.ScalingTracker.get_window_scaling(window))
+        return scale if scale > 0 else 1.0
+    except Exception:
+        return 1.0
+
+
 def center_window(window, width, height):
-    """Centraliza a janela sem chamar update_idletasks() desnecessário."""
+    """Centraliza a janela considerando a escala DPI do CustomTkinter no Windows.
+
+    CTkToplevel.geometry("WxH+X+Y") multiplica W e H por window_scaling, mas
+    mantém X e Y em pixels físicos. Portanto:
+    - garantimos que W*scale e H*scale caibam na área útil da tela;
+    - calculamos X e Y usando a largura/altura física (W*scale, H*scale)
+      relativas à janela principal (se visível) ou à tela.
+    """
     if not window or not window.winfo_exists():
         return
     try:
-        screen_width = window.winfo_screenwidth()
-        screen_height = window.winfo_screenheight()
-        x = max(0, (screen_width // 2) - (int(width) // 2))
-        y = max(0, (screen_height // 2) - (int(height) // 2))
-        window.geometry(f"{int(width)}x{int(height)}+{x}+{y}")
+        scale = _get_window_scaling(window)
+        screen_w = window.winfo_screenwidth()
+        screen_h = window.winfo_screenheight()
+
+        # Limita tamanho lógico para que a janela física nunca ultrapasse a tela
+        max_logical_w = max(320, int((screen_w - 40) / scale))
+        max_logical_h = max(240, int((screen_h - 80) / scale))
+        w = min(int(width), max_logical_w)
+        h = min(int(height), max_logical_h)
+
+        phys_w = round(w * scale)
+        phys_h = round(h * scale)
+
+        # Centraliza em relação à janela principal (MainWindow) se disponível,
+        # mantendo sempre dentro dos limites da tela.
+        cx = screen_w // 2
+        cy = screen_h // 2
+        try:
+            parent = window.master.winfo_toplevel() if window.master else None
+            if parent and parent is not window and parent.winfo_exists() and parent.winfo_viewable():
+                pw = parent.winfo_width()
+                ph = parent.winfo_height()
+                if pw > 100 and ph > 100:
+                    cx = parent.winfo_rootx() + (pw // 2)
+                    cy = parent.winfo_rooty() + (ph // 2)
+        except tk.TclError:
+            pass
+
+        x = max(0, min(screen_w - phys_w, cx - (phys_w // 2)))
+        y = max(0, min(screen_h - phys_h, cy - (phys_h // 2)))
+        window.geometry(f"{w}x{h}+{x}+{y}")
     except tk.TclError:
         pass
 
@@ -168,12 +210,15 @@ class ToastNotification(ctk.CTkToplevel):
         ).pack(padx=20, pady=8)
 
         self.update_idletasks()
-        width = self.winfo_reqwidth()
-        height = self.winfo_reqheight()
+        scale = _get_window_scaling(self)
+        phys_w = self.winfo_reqwidth()
+        phys_h = self.winfo_reqheight()
+        logical_w = max(1, round(phys_w / scale))
+        logical_h = max(1, round(phys_h / scale))
         screen_width = self.winfo_screenwidth()
-        x = max(0, (screen_width // 2) - (width // 2))
+        x = max(0, (screen_width - phys_w) // 2)
         y = 48
-        self.geometry(f"{width}x{height}+{x}+{y}")
+        self.geometry(f"{logical_w}x{logical_h}+{x}+{y}")
 
         _apply_windows_rounded_corners(self)
 
